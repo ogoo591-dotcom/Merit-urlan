@@ -7,11 +7,13 @@ import { useActionState, useEffect, useRef, useState, type ChangeEvent } from "r
 import { prepareProductImagesAction, saveProductAction } from "@/server/services/catalog/admin-actions";
 import { resizeImage, uploadToSignedUrl } from "@/features/admin/image-upload";
 import type { FormState } from "@/types/forms";
+import { DropdownSelect, type DropdownOption } from "@/components/common/dropdown-select";
+import { FieldError } from "@/components/common/field-error";
 import { FormSubmitButton } from "@/components/common/form-submit-button";
-import { Button } from "@/components/ui/button";
-import { DialogClose, DialogFooter } from "@/components/ui/dialog";
-import { Notice, hintClass, inputClass, labelClass } from "@/features/admin/components/ui";
-import { productColors, productTypeLabels, type ColorKey, type ProductType, type StoreProduct } from "@/types/catalog";
+import { DialogFooter } from "@/components/ui/dialog";
+import { Notice, dialogFooterClass, hintClass, inputClass, labelClass } from "@/features/admin/components/ui";
+import { useFormValidation } from "@/hooks/use-form-validation";
+import { productColors, productTypeLabels, type CategoryTrees, type ColorKey, type OriginOption, type ProductType, type StoreProduct } from "@/types/catalog";
 
 const maxImages = 8;
 type NewImage = { key: string; blob: Blob; preview: string };
@@ -22,19 +24,43 @@ export function ProductForm({
   product,
   defaultType,
   categories,
-  subcategories,
   brands,
+  origins,
   onSuccess,
 }: {
   product?: StoreProduct;
   defaultType: ProductType;
-  categories: string[];
-  subcategories: string[];
+  categories: CategoryTrees;
   brands: string[];
+  origins: OriginOption[];
   onSuccess: () => void;
 }) {
   const [type, setType] = useState<ProductType>(product?.type ?? defaultType);
+  // Ангилал → дэд ангилал хамааралтай сонголт (md_category). Засах үед барааны одоогийн ангиллаар эхэлнэ.
+  const [categoryId, setCategoryId] = useState(product?.topCategoryId ?? "");
+  const [subcategoryId, setSubcategoryId] = useState(product && product.categoryId !== product.topCategoryId ? (product.categoryId ?? "") : "");
+  const top = categories[type].find((node) => node.id === categoryId);
+  const sub = top?.children.find((node) => node.id === subcategoryId);
+  // Ангиллаас ирэх гарал үүсэл (дэд ангиллынх → эцэг ангиллынх); байвал формд солигдохгүй.
+  const inheritedOrigin = sub?.origin ?? top?.origin;
+  const hidden = (node: { isActive: boolean }) => (node.isActive ? "" : " (нуусан)");
   const [availability, setAvailability] = useState(product?.availability ?? "ready");
+  const [originId, setOriginId] = useState(product?.originId ?? "");
+  const { errors, formProps } = useFormValidation();
+  const typeOptions: DropdownOption[] = (["HANDMADE", "MATERIAL"] as const).map((value) => ({ value, label: productTypeLabels[value] }));
+  const categoryOptions: DropdownOption[] = categories[type].map((node) => ({ value: node.id, label: `${node.name}${hidden(node)}` }));
+  const subOptions: DropdownOption[] = [
+    { value: "", label: top && !top.children.length ? "Дэд ангилалгүй" : "—" },
+    ...(top?.children ?? []).map((node) => ({ value: node.id, label: `${node.name}${node.origin ? ` · ${node.origin.name}` : ""}${hidden(node)}` })),
+  ];
+  const availabilityOptions: DropdownOption[] = [
+    { value: "ready", label: "Бэлэн" },
+    { value: "made_to_order", label: "Захиалгаар хийнэ" },
+  ];
+  const originOptions: DropdownOption[] = [
+    { value: "", label: "—" },
+    ...origins.map((origin) => ({ value: origin.id, label: `${origin.name}${origin.isActive ? "" : " (нуусан)"}` })),
+  ];
   const [images, setImages] = useState(product?.images ?? []);
   const [added, setAdded] = useState<NewImage[]>([]);
   const [processing, setProcessing] = useState(false);
@@ -49,8 +75,6 @@ export function ProductForm({
     if (newImages.length) {
       const prepared = await prepareProductImagesAction({
         originalId: product?.id,
-        id: String(formData.get("id") ?? ""),
-        name: String(formData.get("name") ?? ""),
         contentTypes: newImages.map((image) => image.blob.type),
       });
       if ("error" in prepared) return { error: prepared.error };
@@ -98,7 +122,7 @@ export function ProductForm({
   }
 
   return (
-    <form action={action} className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+    <form action={action} {...formProps} className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
       {product ? <input type="hidden" name="originalId" value={product.id} /> : null}
 
       {state.error ? (
@@ -109,47 +133,58 @@ export function ProductForm({
       <div className="space-y-5">
         <label className={labelClass}>
           Нэр
-          <input name="name" required defaultValue={product?.name} className={inputClass} />
+          <input name="name" required defaultValue={product?.name} aria-invalid={!!errors.name} className={inputClass} />
+          <FieldError message={errors.name} />
         </label>
-        {!product ? (
-          <label className={labelClass}>
-            ID (хаягт харагдана)
-            <input name="id" placeholder="snoopy-dog" className={inputClass} />
-            <span className={hintClass}>Латин жижиг үсэг, тоо, зураас. Хоосон орхивол автоматаар үүснэ. Дараа нь солигдохгүй.</span>
-          </label>
-        ) : (
-          <p className="text-[11px] text-[#9c8c84]">ID: {product.id}</p>
-        )}
         <label className={labelClass}>
           Тайлбар
           <textarea name="description" rows={4} defaultValue={product?.description} className={inputClass} />
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className={labelClass}>
-            Төрөл
-            <select name="type" value={type} onChange={(event) => setType(event.target.value as ProductType)} className={inputClass}>
-              <option value="HANDMADE">{productTypeLabels.HANDMADE}</option>
-              <option value="MATERIAL">{productTypeLabels.MATERIAL}</option>
-            </select>
-          </label>
-          <label className={labelClass}>
-            Ангилал
-            <input name="category" required list="product-categories" defaultValue={product?.category} className={inputClass} />
-            <datalist id="product-categories">
-              {categories.map((category) => (
-                <option key={category} value={category} />
-              ))}
-            </datalist>
-          </label>
-          <label className={labelClass}>
-            Дэд ангилал
-            <input name="subcategory" list="product-subcategories" defaultValue={product?.subcategory} className={inputClass} />
-            <datalist id="product-subcategories">
-              {subcategories.map((value) => (
-                <option key={value} value={value} />
-              ))}
-            </datalist>
-          </label>
+          <div className={labelClass}>
+            <span id="product-type-label">Төрөл</span>
+            <DropdownSelect
+              name="type"
+              value={type}
+              onChange={(value) => {
+                setType(value as ProductType);
+                setCategoryId("");
+                setSubcategoryId("");
+              }}
+              options={typeOptions}
+              aria-labelledby="product-type-label"
+              className={inputClass}
+            />
+          </div>
+          <div className={labelClass}>
+            <span id="product-category-label">Ангилал</span>
+            <DropdownSelect
+              name="categoryId"
+              required
+              invalid={!!errors.categoryId}
+              value={categoryId}
+              onChange={(value) => {
+                setCategoryId(value);
+                setSubcategoryId("");
+              }}
+              options={categoryOptions}
+              aria-labelledby="product-category-label"
+              className={inputClass}
+            />
+            <FieldError message={errors.categoryId} />
+          </div>
+          <div className={labelClass}>
+            <span id="product-sub-label">Дэд ангилал</span>
+            <DropdownSelect
+              name="subcategoryId"
+              value={subcategoryId}
+              onChange={setSubcategoryId}
+              options={subOptions}
+              disabled={!top?.children.length}
+              aria-labelledby="product-sub-label"
+              className={inputClass}
+            />
+          </div>
           <label className={labelClass}>
             Брэнд
             <input name="brand" list="product-brands" defaultValue={product?.brand} className={inputClass} />
@@ -161,44 +196,51 @@ export function ProductForm({
           </label>
           <label className={labelClass}>
             Үнэ (₮)
-            <input name="price" type="number" min={0} step={100} required defaultValue={product?.price} className={inputClass} />
+            <input name="price" type="number" min={0} step={100} required defaultValue={product?.price} aria-invalid={!!errors.price} className={inputClass} />
+            <FieldError message={errors.price} />
           </label>
           <label className={labelClass}>
             Үлдэгдэл
-            <input name="stock" type="number" min={0} step={1} required defaultValue={product?.stock ?? 0} className={inputClass} />
+            <input name="stock" type="number" min={0} step={1} required defaultValue={product?.stock ?? 0} aria-invalid={!!errors.stock} className={inputClass} />
+            <FieldError message={errors.stock} />
           </label>
-          <label className={labelClass}>
-            Бэлэн байдал
-            <select
+          <div className={labelClass}>
+            <span id="product-availability-label">Бэлэн байдал</span>
+            <DropdownSelect
               name="availability"
               value={availability}
-              onChange={(event) => setAvailability(event.target.value as typeof availability)}
+              onChange={(value) => setAvailability(value as typeof availability)}
+              options={availabilityOptions}
+              aria-labelledby="product-availability-label"
               className={inputClass}
-            >
-              <option value="ready">Бэлэн</option>
-              <option value="made_to_order">Захиалгаар хийнэ</option>
-            </select>
-          </label>
+            />
+          </div>
           {availability === "made_to_order" ? (
             <label className={labelClass}>
               Бэлэн болох хоног
-              <input name="leadDays" type="number" min={1} required defaultValue={product?.leadDays ?? 7} className={inputClass} />
+              <input name="leadDays" type="number" min={1} required defaultValue={product?.leadDays ?? 7} aria-invalid={!!errors.leadDays} className={inputClass} />
+              <FieldError message={errors.leadDays} />
             </label>
           ) : null}
           {type === "MATERIAL" ? (
-            <label className={labelClass}>
-              Гарал үүсэл
-              <select name="origin" defaultValue={product?.origin ?? ""} className={inputClass}>
-                <option value="">—</option>
-                <option value="Хятад">Хятад</option>
-                <option value="Турк">Турк</option>
-              </select>
-            </label>
+            <div className={labelClass}>
+              <span id="product-origin-label">Гарал үүсэл</span>
+              {/* Ангиллаас ирсэн бол (дэд → эцэг) солигдохгүй; server ч ангиллынхыг авна. */}
+              <DropdownSelect
+                name={inheritedOrigin ? undefined : "originId"}
+                value={inheritedOrigin ? inheritedOrigin.id : originId}
+                onChange={setOriginId}
+                options={inheritedOrigin ? [{ value: inheritedOrigin.id, label: inheritedOrigin.name }] : originOptions}
+                disabled={!!inheritedOrigin}
+                aria-labelledby="product-origin-label"
+                className={inputClass}
+              />
+            </div>
           ) : null}
         </div>
 
         <fieldset>
-          <legend className={labelClass}>Өнгө (шүүлтүүрт харагдана)</legend>
+          <legend className={labelClass}>Өнгө</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {(Object.keys(productColors) as ColorKey[]).map((key) => (
               <label
@@ -251,7 +293,7 @@ export function ProductForm({
                   <Loader2 aria-hidden className="size-3 animate-spin" /> Боловсруулж байна…
                 </span>
               ) : (
-                `JPG, PNG, WEBP · автоматаар багасгана · ${maxImages} хүртэл (үлдсэн ${Math.max(0, free)}). Эхний зураг нүүр зураг болно.`
+                `${maxImages} хүртэл (үлдсэн ${Math.max(0, free)})`
               )}
             </span>
           </label>
@@ -259,8 +301,7 @@ export function ProductForm({
         </div>
       </div>
 
-      <DialogFooter className="border-t border-border pt-5 lg:col-span-2">
-        <DialogClose render={<Button variant="outline" />}>Болих</DialogClose>
+      <DialogFooter className={`${dialogFooterClass} lg:col-span-2`}>
         <FormSubmitButton disabled={processing} pendingText={added.length ? "Зураг хуулж байна…" : "Хадгалж байна…"}>
           {product ? "Өөрчлөлт хадгалах" : "Нэмэх"}
         </FormSubmitButton>

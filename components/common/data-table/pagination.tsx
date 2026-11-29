@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { DropdownSelect } from "@/components/common/dropdown-select";
 import { Button } from "@/components/ui/button";
 import { PAGE_SIZES } from "@/lib/table-query";
 
@@ -30,20 +31,16 @@ export function DataTablePagination({
         {from === 0 || from > total ? "0" : `${formatNumber(from)}–${formatNumber(to)}`} / нийт {formatNumber(total)}
       </p>
       <div className="flex items-center gap-3">
-        <label className="flex items-center gap-2">
-          Мөр
-          <select
-            value={size}
-            onChange={(event) => onSizeChange(Number(event.target.value))}
-            className="h-8 rounded-lg border border-border bg-card px-2 text-[12px] text-card-foreground outline-none focus:border-primary"
-          >
-            {PAGE_SIZES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex items-center gap-2">
+          <span id="data-table-page-size">Мөр</span>
+          <DropdownSelect
+            value={String(size)}
+            onChange={(value) => onSizeChange(Number(value))}
+            options={PAGE_SIZES.map((value) => ({ value: String(value), label: String(value) }))}
+            aria-labelledby="data-table-page-size"
+            className="h-8 w-[72px] rounded-lg border border-border bg-card px-2.5 text-[12px] text-card-foreground"
+          />
+        </div>
         <span className="tabular-nums">
           {Math.min(page, pageCount)} / {pageCount}
         </span>

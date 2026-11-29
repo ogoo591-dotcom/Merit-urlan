@@ -6,7 +6,13 @@ import { PageHeader } from "@/features/admin/components/ui";
 import { parseTableQuery } from "@/lib/table-query";
 import { requireAdmin } from "@/server/auth";
 import { getAdminProducts, getProductFormOptions } from "@/server/services/catalog/queries";
-import { adminProductSorts, type ProductType } from "@/types/catalog";
+import { adminProductSorts, productTypeLabels, type ProductType } from "@/types/catalog";
+
+// Гар урлал, материал нь sidebar-т тусдаа цэс, нэг хуудсыг ?type-аар ялгана.
+const pageText: Record<ProductType, { description: string; create: string }> = {
+  HANDMADE: { description: "Гар урлалын бараа нэмэх, засах, үлдэгдэл өөрчлөх", create: "Шинэ гар урлал" },
+  MATERIAL: { description: "Утас, туслах материал нэмэх, засах, үлдэгдэл өөрчлөх", create: "Шинэ материал" },
+};
 
 export default async function AdminProductsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin();
@@ -18,8 +24,8 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
   return (
     <div>
       <PageHeader
-        title="Бүтээгдэхүүн"
-        description="Гар урлал, материал нэмэх, засах, үлдэгдэл өөрчлөх"
+        title={productTypeLabels[type]}
+        description={pageText[type].description}
         action={
           <ProductDialog
             defaultType={type}
@@ -27,14 +33,14 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
             trigger={{
               children: (
                 <>
-                  <Plus aria-hidden /> Шинэ бүтээгдэхүүн
+                  <Plus aria-hidden /> {pageText[type].create}
                 </>
               ),
             }}
           />
         }
       />
-      <ProductsTable rows={rows} total={total} query={query} type={type} options={options} />
+      <ProductsTable rows={rows} total={total} query={query} options={options} />
     </div>
   );
 }

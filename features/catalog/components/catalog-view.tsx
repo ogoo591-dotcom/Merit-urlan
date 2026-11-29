@@ -6,10 +6,10 @@ import { list, price, single, type CatalogSearchParams } from "@/features/catalo
 import { CatalogSidebar } from "@/features/catalog/components/catalog-sidebar";
 import { ProductCard } from "@/features/catalog/components/product-card";
 import { storeMeta } from "@/features/catalog/store-paths";
-import { getCatalog } from "@/server/services/catalog/queries";
-import { productColors, type Availability, type ColorKey, type Origin, type ProductSort, type ProductType } from "@/types/catalog";
+import { getCatalog, getStoreCategories, getStoreOrigins } from "@/server/services/catalog/queries";
+import { productColors, type Availability, type ColorKey, type ProductSort, type ProductType } from "@/types/catalog";
 import { formatPrice } from "@/lib/format";
-import { categoryOrder, categorySlug, resolveCatalogParams, subOrder, subSlug } from "@/lib/navigation";
+import { categoryRank, findCategory, subRank } from "@/features/catalog/category-params";
 
 export const sortOptions: Array<{ value: ProductSort; label: string }> = [
   { value: "default", label: "Санал болгох" },
@@ -23,16 +23,18 @@ export type { CatalogSearchParams };
 // Бүтээгдэхүүн / Материалын жагсаалт (server). Ангилал, шүүлтүүр, эрэмбэ, хуудас бүгд URL-д хадгалагдана.
 export async function CatalogView({ type, searchParams }: { type: ProductType; searchParams: CatalogSearchParams }) {
   const meta = storeMeta[type];
-  // URL-д slug (?category=suljmel&sub=togloom), өгөгдөлд монгол нэр — lib/navigation.ts хөрвүүлнэ.
-  const resolved = resolveCatalogParams(type, single(searchParams.category), single(searchParams.sub));
+  // URL-д ангиллын id (?category=<id>, дээд эсвэл дэд ангилал). Зөвхөн идэвхтэй модноос хайна.
+  // ?origin=<md_origin.id> — зөвхөн идэвхтэй гарал үүслийн id-г авна.
+  const [trees, origins] = await Promise.all([getStoreCategories(), getStoreOrigins()]);
+  const tree = trees[type];
+  const selected = findCategory(tree, single(searchParams.category));
   const state = {
-    category: resolved.category,
-    sub: resolved.sub,
+    category: selected ? (selected.sub ?? selected.top).id : undefined,
     q: single(searchParams.q),
     sort: sortOptions.find((option) => option.value === single(searchParams.sort))?.value ?? "default",
     brand: list(searchParams.brand),
     color: list(searchParams.color).filter((key): key is ColorKey => key in productColors),
-    origin: list(searchParams.origin).filter((value): value is Origin => value === "Хятад" || value === "Турк"),
+    origin: list(searchParams.origin).filter((value) => origins.some((origin) => origin.id === value)),
     avail: list(searchParams.avail).filter((value): value is Availability => value === "ready" || value === "made_to_order"),
     min: price(searchParams.min),
     max: price(searchParams.max),
@@ -41,8 +43,7 @@ export async function CatalogView({ type, searchParams }: { type: ProductType; s
 
   const catalog = await getCatalog({
     type,
-    category: state.category,
-    subcategory: state.sub,
+    categoryId: state.category,
     brands: state.brand,
     colors: state.color,
     origins: state.origin,
@@ -58,8 +59,7 @@ export async function CatalogView({ type, searchParams }: { type: ProductType; s
   const href = (next: Partial<typeof state>) => {
     const merged = { ...state, page: 1, ...next };
     const params = new URLSearchParams();
-    if (merged.category) params.set("category", categorySlug(type, merged.category));
-    if (merged.sub) params.set("sub", subSlug(type, merged.category, merged.sub));
+    if (merged.category) params.set("category", merged.category);
     if (merged.q) params.set("q", merged.q);
     if (merged.sort !== "default") params.set("sort", merged.sort);
     for (const key of ["brand", "color", "origin", "avail"] as const) for (const value of merged[key]) params.append(key, value);
@@ -75,7 +75,7 @@ export async function CatalogView({ type, searchParams }: { type: ProductType; s
   const activeFilters = [
     ...state.brand.map((value) => ({ label: value, href: without("brand", value) })),
     ...state.color.map((value) => ({ label: productColors[value].label, href: without("color", value) })),
-    ...state.origin.map((value) => ({ label: value, href: without("origin", value) })),
+    ...state.origin.map((value) => ({ label: origins.find((origin) => origin.id === value)?.name ?? value, href: without("origin", value) })),
     ...state.avail.map((value) => ({ label: value === "ready" ? "Бэлэн" : "Захиалгаар", href: without("avail", value) })),
     ...(state.min !== undefined || state.max !== undefined
       ? [
@@ -98,17 +98,17 @@ export async function CatalogView({ type, searchParams }: { type: ProductType; s
       <CatalogSidebar
         action={meta.base}
         query={state.q}
-        allLink={{ label: "Бүгд", count: allCount, href: href({ category: undefined, sub: undefined }), active: !state.category && !state.sub }}
-        categories={[...catalog.categories].sort((a, b) => categoryOrder(type, a.value) - categoryOrder(type, b.value)).map((item) => ({
+        allLink={{ label: "Бүгд", count: allCount, href: href({ category: undefined }), active: !state.category }}
+        categories={[...catalog.categories].sort((a, b) => categoryRank(tree, a.value) - categoryRank(tree, b.value)).map((item) => ({
           label: item.label,
           count: item.count,
-          href: href({ category: item.value, sub: undefined }),
-          active: state.category === item.value && !state.sub,
-          subcategories: [...item.subcategories].sort((a, b) => subOrder(type, item.value, a.value) - subOrder(type, item.value, b.value)).map((sub) => ({
+          href: href({ category: item.value }),
+          active: state.category === item.value,
+          subcategories: [...item.subcategories].sort((a, b) => subRank(tree, item.value, a.value) - subRank(tree, item.value, b.value)).map((sub) => ({
             label: sub.label,
             count: sub.count,
-            href: href({ category: item.value, sub: sub.value }),
-            active: state.category === item.value && state.sub === sub.value,
+            href: href({ category: sub.value }),
+            active: state.category === sub.value,
           })),
         }))}
         groups={[
@@ -120,8 +120,7 @@ export async function CatalogView({ type, searchParams }: { type: ProductType; s
         selected={{ brand: state.brand, color: state.color, origin: state.origin, avail: state.avail }}
         price={{ min: state.min, max: state.max }}
         keep={{
-          category: state.category && categorySlug(type, state.category),
-          sub: state.sub && subSlug(type, state.category, state.sub),
+          category: state.category,
           sort: state.sort === "default" ? undefined : state.sort,
         }}
         clearHref={clearFilters}
@@ -129,7 +128,7 @@ export async function CatalogView({ type, searchParams }: { type: ProductType; s
       />
 
       <section className="min-w-0">
-        <h1 className="font-serif text-[32px] leading-tight text-[#2f2420] lg:text-[40px]">{state.sub ?? state.category ?? meta.title}</h1>
+        <h1 className="font-serif text-[32px] leading-tight text-[#2f2420] lg:text-[40px]">{selected ? (selected.sub ?? selected.top).name : meta.title}</h1>
         <p className="mt-2 text-[12px] text-[#7a6b63]">
           {meta.description} · <b className="text-[#2f2420]">{catalog.total}</b> бараа
         </p>

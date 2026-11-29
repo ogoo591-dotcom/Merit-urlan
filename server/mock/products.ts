@@ -21,7 +21,7 @@ const material = (category: (typeof materialCategories)[number], image: string) 
 
 const yarn = material("Нэхмэлийн утас", "yarn");
 
-// Нэхмэлийн утас. subcategory нь lib/navigation.ts-ийн yarnGroups-ийн нэртэй ижил байна. Зураг түр зуурын — жинхэнэ зургаар солино.
+// Нэхмэлийн утас. subcategory нь scripts/db-seed.ts-ийн seedCategories-ийн нэртэй ижил байна. Зураг түр зуурын — жинхэнэ зургаар солино.
 const yarns: StoreProduct[] = [
   // Хятад утас
   yarn({ id: "navchtai-green", name: "Навчтай утас — Ногоон", subcategory: "Навчтай", origin: "Хятад", price: 2800, stock: 14, colors: ["green"], description: "Навчин хээтэй, зөөлөн акрил утас. 50гр. Цэцэг, навч, чимэглэлд тохиромжтой." }),

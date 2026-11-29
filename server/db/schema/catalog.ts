@@ -13,13 +13,22 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { timestamps, visibility } from "../columns";
-import type { Availability, ColorKey, Origin, ProductType } from "../../../types/catalog";
+import type { Availability, ColorKey, ProductType } from "../../../types/catalog";
 
 // Ангиллын төрөл (HANDMADE | MATERIAL = апп-ын ProductType). /handmade ба /materials route-тэй холбоотой тул шинээр нэмбэл код өөрчлөгдөнө.
 export const enumCategoryType = pgTable("enum_category_type", {
   id: uuid().primaryKey().defaultRandom(),
   code: text().$type<ProductType>().notNull().unique(),
   name: text().notNull(),
+}).enableRLS();
+
+// Материалын гарал үүсэл (Хятад, Турк …) — админ /admin/categories-оос нэмнэ. position = drawer-ийн дараалал.
+export const mdOrigin = pgTable("md_origin", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull().unique(),
+  position: integer().notNull().default(0),
+  isActive: boolean().notNull().default(true),
+  ...timestamps,
 }).enableRLS();
 
 // parent_id байвал дэд ангилал (эцэгтэйгээ ижил төрөлтэй байхыг service шалгана). Бараа хамгийн нарийн түвшний ангиллыг заана.
@@ -31,14 +40,16 @@ export const mdCategory = pgTable(
     typeId: uuid()
       .notNull()
       .references(() => enumCategoryType.id, { onDelete: "restrict" }),
-    slug: text().notNull(),
     name: text().notNull(),
     position: integer().notNull().default(0),
     isActive: boolean().notNull().default(true),
+    // Материалын ангиллын гарал үүсэл (дэд ангиллынх нь drawer-т «Хятад утас / Турк утас» бүлэг). Барааных үүнээс авна.
+    originId: uuid().references(() => mdOrigin.id, { onDelete: "restrict" }),
     ...timestamps,
   },
   (t) => [
-    unique("md_category_type_id_parent_id_slug_unique").on(t.typeId, t.parentId, t.slug).nullsNotDistinct(),
+    // Дэлгүүрийн URL-д ангиллын id (?category=<id>). Нэг түвшинд ижил нэр давхардахгүй (хэрэглэгч андуурна).
+    unique("md_category_type_id_parent_id_name_unique").on(t.typeId, t.parentId, t.name).nullsNotDistinct(),
     index().on(t.parentId),
   ],
 ).enableRLS();
@@ -59,11 +70,11 @@ export const mdColor = pgTable("md_color", {
   ...timestamps,
 }).enableRLS();
 
-// Бараа ба материал (төрлийг ангиллаас нь мэднэ). id нь URL-ийн slug. origin зөвхөн материалд (service шалгана).
+// Бараа ба материал (төрлийг ангиллаас нь мэднэ). id = uuid (URL /handmade/<id>, зургийн хавтас). origin_id зөвхөн материалд.
 export const mdProduct = pgTable(
   "md_product",
   {
-    id: text().primaryKey(),
+    id: uuid().primaryKey().defaultRandom(),
     categoryId: uuid()
       .notNull()
       .references(() => mdCategory.id, { onDelete: "restrict" }),
@@ -74,7 +85,7 @@ export const mdProduct = pgTable(
     stock: integer().notNull().default(0),
     availability: text().$type<Availability>().notNull().default("ready"),
     leadDays: integer(),
-    origin: text().$type<Origin>(),
+    originId: uuid().references(() => mdOrigin.id, { onDelete: "restrict" }),
     ...visibility,
     ...timestamps,
   },
@@ -84,7 +95,6 @@ export const mdProduct = pgTable(
     check("md_product_stock_check", sql`stock >= 0`),
     check("md_product_availability_check", sql`availability in ('ready', 'made_to_order')`),
     check("md_product_lead_days_check", sql`(availability = 'made_to_order') = (lead_days is not null)`),
-    check("md_product_origin_check", sql`origin in ('Хятад', 'Турк')`),
     index().on(t.categoryId),
     index().on(t.brandId),
   ],
@@ -94,7 +104,7 @@ export const mdProductImage = pgTable(
   "md_product_image",
   {
     id: uuid().primaryKey().defaultRandom(),
-    productId: text()
+    productId: uuid()
       .notNull()
       .references(() => mdProduct.id, { onDelete: "cascade" }),
     // media bucket доторх зам: products/<productId>/<uuid>.webp
@@ -108,7 +118,7 @@ export const mdProductImage = pgTable(
 export const rlProductColor = pgTable(
   "rl_product_color",
   {
-    productId: text()
+    productId: uuid()
       .notNull()
       .references(() => mdProduct.id, { onDelete: "cascade" }),
     colorKey: text()

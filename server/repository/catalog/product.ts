@@ -6,6 +6,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { getDb, type DbExecutor } from "@/server/db/client";
 import { enumCategoryType, mdCategory, mdProduct } from "@/server/db/schema";
 import { likeContains } from "@/server/shared/search";
+import { isUuid } from "@/server/shared/uuid";
 import type { ProductType } from "@/types/catalog";
 
 // md_product
@@ -13,6 +14,8 @@ export type Product = typeof mdProduct.$inferSelect;
 export type NewProduct = typeof mdProduct.$inferInsert;
 
 const visible = and(isNull(mdProduct.deletedAt), eq(mdProduct.isActive, true));
+// Админд нуусан (is_active = false) бараа ч харагдана, устгасан нь үгүй.
+const notDeleted = isNull(mdProduct.deletedAt);
 
 export async function insertProducts(rows: NewProduct[], db: DbExecutor = getDb()): Promise<Product[]> {
   if (rows.length === 0) return [];
@@ -61,7 +64,7 @@ export async function listProductsPage(
 ): Promise<{ rows: Product[]; total: number }> {
   const pattern = filter.search ? likeContains(filter.search) : undefined;
   const where = and(
-    visible,
+    notDeleted,
     filter.type ? inArray(mdProduct.categoryId, categoryIdsOfType(filter.type, db)) : undefined,
     pattern ? or(ilike(mdProduct.name, pattern), inArray(mdProduct.categoryId, categoryIdsMatching(pattern, db))) : undefined,
   );
@@ -79,18 +82,28 @@ export async function listProductsPage(
   return { rows, total };
 }
 
+// id нь uuid. Хуучин slug (сагс, хадгалсан бараа, хуучин линк) ирвэл DB алдаа биш, «олдсонгүй».
 export async function findProduct(id: string, db: DbExecutor = getDb()): Promise<Product | null> {
+  if (!isUuid(id)) return null;
   const [row] = await db.select().from(mdProduct).where(and(eq(mdProduct.id, id), visible));
   return row ?? null;
 }
 
+export async function findAdminProduct(id: string, db: DbExecutor = getDb()): Promise<Product | null> {
+  if (!isUuid(id)) return null;
+  const [row] = await db.select().from(mdProduct).where(and(eq(mdProduct.id, id), notDeleted));
+  return row ?? null;
+}
+
 export function findProductsByIds(ids: string[], db: DbExecutor = getDb()): Promise<Product[]> {
-  if (ids.length === 0) return Promise.resolve([]);
-  return db.select().from(mdProduct).where(and(inArray(mdProduct.id, ids), visible));
+  const valid = ids.filter(isUuid);
+  if (valid.length === 0) return Promise.resolve([]);
+  return db.select().from(mdProduct).where(and(inArray(mdProduct.id, valid), visible));
 }
 
 // Устгасан бараа ч гэсэн id-г эзэлсэн хэвээр (давхардлыг шалгахад).
 export async function productIdExists(id: string, db: DbExecutor = getDb()): Promise<boolean> {
+  if (!isUuid(id)) return false;
   return (await db.$count(mdProduct, eq(mdProduct.id, id))) > 0;
 }
 
@@ -117,4 +130,34 @@ export async function increaseStock(id: string, quantity: number, db: DbExecutor
     .update(mdProduct)
     .set({ stock: sql`${mdProduct.stock} + ${quantity}` })
     .where(eq(mdProduct.id, id));
+}
+
+// Ангилал бүрийн барааны тоо: active = харагдаж буй, linked = устгасныг оруулсан (ангилал устгахад FK саад болно).
+export function countProductsByCategory(db: DbExecutor = getDb()): Promise<Array<{ categoryId: string; active: number; linked: number }>> {
+  return db
+    .select({
+      categoryId: mdProduct.categoryId,
+      active: sql<number>`(count(*) filter (where ${visible}))::int`,
+      linked: sql<number>`count(*)::int`,
+    })
+    .from(mdProduct)
+    .groupBy(mdProduct.categoryId);
+}
+
+// Ангиллын гарал үүсэл солигдоход тэдгээр ангиллын барааных дагаж солигдоно.
+export async function updateOriginByCategories(categoryIds: string[], originId: string, db: DbExecutor = getDb()): Promise<void> {
+  if (categoryIds.length === 0) return;
+  await db.update(mdProduct).set({ originId }).where(inArray(mdProduct.categoryId, categoryIds));
+}
+
+// Гарал үүсэл бүрийн барааны тоо (active = харагдаж буй, linked = устгасныг оруулсан — FK устгахад саад).
+export function countProductsByOrigin(db: DbExecutor = getDb()): Promise<Array<{ originId: string | null; active: number; linked: number }>> {
+  return db
+    .select({
+      originId: mdProduct.originId,
+      active: sql<number>`(count(*) filter (where ${visible}))::int`,
+      linked: sql<number>`count(*)::int`,
+    })
+    .from(mdProduct)
+    .groupBy(mdProduct.originId);
 }

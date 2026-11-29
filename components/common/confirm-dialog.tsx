@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 
 // Буцаах боломжгүй үйлдлийг (устгах г.м.) баталгаажуулж server action-ийг дуудна. fields нь action-д очих hidden утгууд.
-// trigger нь нээх товчны props (server component-оос дамжуулж болохоор элемент биш).
+// trigger нь нээх товчны props (server component-оос дамжуулж болохоор элемент биш). trigger-гүй бол open/onOpenChange-ээр (dropdown цэснээс) нээнэ.
 export function ConfirmDialog({
   trigger,
   title,
@@ -25,20 +25,26 @@ export function ConfirmDialog({
   confirmVariant = "destructive",
   action,
   fields,
+  open: openProp,
+  onOpenChange,
 }: {
-  trigger: ComponentProps<typeof Button>;
+  trigger?: ComponentProps<typeof Button>;
   title: string;
   description?: ReactNode;
   confirmLabel?: string;
   confirmVariant?: "default" | "destructive";
   action: (formData: FormData) => Promise<void>;
   fields: Record<string, string>;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button {...trigger} />} />
+      {trigger ? <DialogTrigger render={<Button {...trigger} />} /> : null}
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

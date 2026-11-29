@@ -1,4 +1,4 @@
-import { Banknote, Bell, BookOpen, GraduationCap, LayoutDashboard, Package, ShoppingBag, Spool, type LucideIcon } from "lucide-react";
+import { Banknote, Bell, BookOpen, GraduationCap, LayoutDashboard, Package, ShoppingBag, Spool, Tags, type LucideIcon } from "lucide-react";
 
 export type AdminBadge = "payments" | "notifications";
 
@@ -8,7 +8,7 @@ export type AdminNavItem = {
   icon: LucideIcon;
   badge?: AdminBadge;
   newLabel?: string;
-  // Бүтээгдэхүүн, материал нэг хуудастай (?type=MATERIAL) тул query-ээр ялгана.
+  // Гар урлал, материал нэг хуудастай (?type=MATERIAL) тул query-ээр ялгана.
   type?: "HANDMADE" | "MATERIAL";
 };
 
@@ -25,9 +25,10 @@ export const adminNavGroups: AdminNavGroup[] = [
     ],
   },
   {
-    label: "Каталог",
+    label: "Бүтээгдэхүүн",
     items: [
-      { href: "/admin/products", label: "Бүтээгдэхүүн", icon: Package, type: "HANDMADE" },
+      { href: "/admin/categories", label: "Ангилал", icon: Tags },
+      { href: "/admin/products", label: "Гар урлал", icon: Package, type: "HANDMADE" },
       { href: "/admin/products?type=MATERIAL", label: "Материал", icon: Spool, type: "MATERIAL" },
     ],
   },

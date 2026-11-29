@@ -55,7 +55,7 @@ export function ProductDetailView({ product }: { product: StoreProduct }) {
         <ChevronRight aria-hidden className="h-3.5 w-3.5" />
         <Link href={meta.base} className="hover:text-[#a24456]">{meta.title}</Link>
         <ChevronRight aria-hidden className="h-3.5 w-3.5" />
-        <Link href={`${meta.base}?category=${encodeURIComponent(product.category)}`} className="hover:text-[#a24456]">
+        <Link href={product.topCategoryId ? `${meta.base}?category=${product.topCategoryId}` : meta.base} className="hover:text-[#a24456]">
           {product.category}
         </Link>
         <ChevronRight aria-hidden className="h-3.5 w-3.5" />
