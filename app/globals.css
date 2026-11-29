@@ -4,7 +4,8 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
-  --font-sans: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  /* Montserrat: app/layout.tsx-д next/font (латин + кирилл), бүх төхөөрөмж дээр ижил харагдана. */
+  --font-sans: var(--font-montserrat), sans-serif;
   --font-editorial: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
 
   /* shadcn (components/ui) token — сайтын одоогийн өнгө. background/foreground-ийг хөндөхгүй (body-д ашиглагддаг). */
@@ -23,6 +24,12 @@
   --border: #eadfd5;
   --input: #eadfd5;
   --ring: #a24456;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #7a6b63;
+  --sidebar-accent: #faf6f2;
+  --sidebar-accent-foreground: #2f2420;
+  --sidebar-border: #eadfd5;
+  --sidebar-ring: #a24456;
 }
 
 @theme inline {
@@ -45,6 +52,12 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 }
 
 * {
