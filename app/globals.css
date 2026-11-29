@@ -4,7 +4,8 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
-  --font-sans: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  /* Montserrat: app/layout.tsx-д next/font (латин + кирилл), бүх төхөөрөмж дээр ижил харагдана. */
+  --font-sans: var(--font-montserrat), sans-serif;
   --font-editorial: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
 
   /* shadcn (components/ui) token — сайтын одоогийн өнгө. background/foreground-ийг хөндөхгүй (body-д ашиглагддаг). */
