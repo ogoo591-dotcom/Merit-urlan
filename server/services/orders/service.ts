@@ -3,6 +3,7 @@ import "server-only";
 import { formatShortDate } from "@/lib/format";
 import * as productRepo from "@/server/repository/catalog/product";
 import * as productImageRepo from "@/server/repository/catalog/product-image";
+import { publicImageUrl } from "@/server/storage/images";
 import * as orderRepo from "@/server/repository/order/order";
 import * as orderItemRepo from "@/server/repository/order/order-item";
 import * as statusHistoryRepo from "@/server/repository/order/order-status-history";
@@ -37,7 +38,8 @@ export async function validateCart(cart: CartInput, db?: DbExecutor) {
     lines.push({
       id: product.id,
       name: product.name,
-      image: images.find((image) => image.productId === product.id)?.path ?? "/Logo.png",
+      // Захиалгын түүхэнд бүтэн URL хуулна (bucket доторх замыг).
+      image: publicImageUrl(images.find((image) => image.productId === product.id)?.path ?? "/Logo.png"),
       price: product.price,
       quantity: entry.quantity,
       madeToOrder: product.availability === "made_to_order",

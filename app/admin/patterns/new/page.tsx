@@ -7,7 +7,7 @@ import { getProducts } from "@/server/services/catalog/queries";
 
 export default async function NewPatternPage() {
   await requireAdmin();
-  const materials = (await getProducts({ type: "material" })).map(({ id, name }) => ({ id, name }));
+  const materials = (await getProducts({ type: "MATERIAL" })).map(({ id, name }) => ({ id, name }));
   return (
     <div>
       <Link href="/admin/patterns" className="text-[12px] text-[#7a6b63] hover:text-[#a24456]">← Буцах</Link>

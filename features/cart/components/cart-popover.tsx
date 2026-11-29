@@ -71,7 +71,7 @@ export function CartPopover({ onClose }: { onClose: () => void }) {
           <p className="mt-5 text-[13px] font-semibold text-[#2f2420]">Таны сагс хоосон байна</p>
           <p className="mt-2 text-[12px] text-[#7a6b63]">Дуртай бараа, сургалтаа нэмээд худалдан авалтаа эхлээрэй</p>
           <div className="mt-6 flex gap-2">
-            <Link href="/products" onClick={onClose} className="rounded-xl bg-[#3d302c] px-5 py-3 text-[12px] font-semibold text-white transition hover:bg-[#2f2420]">
+            <Link href="/handmade" onClick={onClose} className="rounded-xl bg-[#3d302c] px-5 py-3 text-[12px] font-semibold text-white transition hover:bg-[#2f2420]">
               Дэлгүүр
             </Link>
             <Link href="/courses" onClick={onClose} className="rounded-xl border border-[#eadfd5] px-5 py-3 text-[12px] font-semibold text-[#2f2420] transition hover:border-[#a24456] hover:text-[#a24456]">

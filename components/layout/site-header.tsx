@@ -73,7 +73,7 @@ function CountBadge({ count }: { count: number }) {
 
 // Enter дарахад эхний илэрцийн төрлийн (бүтээгдэхүүн / материал) жагсаалт руу хайлттайгаар очно.
 function searchPageHref(query: string, results: StoreProduct[]) {
-  return `${storeMeta[results[0]?.type ?? "product"].base}?q=${encodeURIComponent(query)}`;
+  return `${storeMeta[results[0]?.type ?? "HANDMADE"].base}?q=${encodeURIComponent(query)}`;
 }
 
 function isActivePath(pathname: string, href: string) {

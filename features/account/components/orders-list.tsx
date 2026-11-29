@@ -58,7 +58,7 @@ export function OrdersList({ orders, newOrderId }: { orders: Order[]; newOrderId
         <div className="rounded-[24px] border border-[#eadfd5] bg-white p-10 text-center">
           <Package aria-hidden className="mx-auto h-10 w-10 text-[#b3a69e]" strokeWidth={1.5} />
           <p className="mt-4 text-[13px] font-semibold text-[#2f2420]">Танд одоогоор захиалга алга</p>
-          <Link href="/products" className="mt-6 inline-block rounded-xl bg-[#a24456] px-6 py-3 text-[12px] font-semibold text-white">
+          <Link href="/handmade" className="mt-6 inline-block rounded-xl bg-[#a24456] px-6 py-3 text-[12px] font-semibold text-white">
             Бүтээгдэхүүн үзэх
           </Link>
         </div>

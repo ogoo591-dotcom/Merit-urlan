@@ -5,7 +5,10 @@ import * as categoryRepo from "@/server/repository/catalog/category";
 import * as productRepo from "@/server/repository/catalog/product";
 import * as productColorRepo from "@/server/repository/catalog/product-color";
 import * as productImageRepo from "@/server/repository/catalog/product-image";
+import * as orderItemRepo from "@/server/repository/order/order-item";
 import { transaction } from "@/server/repository/transaction";
+import { slugify } from "@/server/shared/form";
+import { publicImageUrl, removeImages } from "@/server/storage/images";
 import type { StoreProduct } from "@/types/catalog";
 
 // Бараа, материал засах (админ).
@@ -15,7 +18,7 @@ async function resolveCategoryId(product: StoreProduct) {
   const categories = await categoryRepo.listCategories();
   const top = categories.find(
     (item) =>
-      item.type === product.type &&
+      item.typeCode === product.type &&
       !item.parentId &&
       item.name === product.category,
   );
@@ -32,14 +35,23 @@ async function resolveCategoryId(product: StoreProduct) {
   return target.id;
 }
 
+// Шинэ барааны id (URL slug): оруулсан id эсвэл нэрнээс. Давхардвал алдаа.
+export async function resolveNewProductId(rawId: string, name: string) {
+  const id = slugify(rawId || name, "item");
+  if (await productRepo.productIdExists(id)) throw new Error("Энэ ID-тай бараа аль хэдийн байна. Өөр ID оруулна уу.");
+  return id;
+}
+
+// product.images нь bucket доторх зам (эсвэл public/ доторх хуучин зам). Хассан зургийг transaction-ий дараа bucket-аас устгана.
 export async function saveProduct(product: StoreProduct, originalId?: string) {
+  if (product.origin && product.type !== "MATERIAL") throw new Error("Гарал үүсэл зөвхөн материалд байна.");
   const categoryId = await resolveCategoryId(product);
+  const before = originalId ? (await productImageRepo.listImagesByProductIds([originalId])).map((image) => image.path) : [];
   await transaction(async (tx) => {
     const brandId = product.brand
       ? (await brandRepo.upsertBrandByName(product.brand, tx)).id
       : null;
     const values = {
-      type: product.type,
       categoryId,
       brandId,
       name: product.name,
@@ -76,6 +88,14 @@ export async function saveProduct(product: StoreProduct, originalId?: string) {
       tx,
     );
   });
+  await removeUnusedImages(before.filter((path) => !product.images.includes(path)));
+}
+
+// Захиалгын түүхэнд (md_order_item.image) ашиглагдаагүй зургийг л устгана.
+async function removeUnusedImages(paths: string[]) {
+  if (!paths.length) return;
+  const used = new Set(await orderItemRepo.listUsedImages(paths.map(publicImageUrl)));
+  await removeImages(paths.filter((path) => !used.has(publicImageUrl(path))));
 }
 
 // Захиалга, материалын холбоос эвдрэхгүйн тулд мөрийг устгахгүй, deleted_at тэмдэглэнэ.

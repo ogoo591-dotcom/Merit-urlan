@@ -29,6 +29,13 @@
       "when": 1795704523386,
       "tag": "0003_user_active_email",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795848745622,
+      "tag": "0004_category_type",
+      "breakpoints": true
     }
   ]
 }

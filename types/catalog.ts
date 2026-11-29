@@ -1,6 +1,8 @@
 // Бараа, материалын төрлүүд (client, server хоёуланд).
 
-export type ProductType = "product" | "material";
+export type ProductType = "HANDMADE" | "MATERIAL";
+// Админд харагдах нэр. Ерөнхий нэр нь «Бүтээгдэхүүн», нийтийн сайтад HANDMADE нь «Бүтээгдэхүүн» хэвээр (store-paths.ts).
+export const productTypeLabels: Record<ProductType, string> = { HANDMADE: "Гар урлал", MATERIAL: "Материал" };
 export type Availability = "ready" | "made_to_order";
 export type Origin = "Хятад" | "Турк";
 

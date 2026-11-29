@@ -121,7 +121,7 @@ export function CheckoutForm({ defaults }: Props) {
       <div className={`${cardClass} mt-10 p-10 text-center`}>
         <p className="text-[13px] font-semibold text-[#2f2420]">Сагс хоосон байна</p>
         <div className="mt-6 flex justify-center gap-2">
-          <Link href="/products" className="rounded-xl bg-[#3d302c] px-6 py-3 text-[12px] font-semibold text-white transition hover:bg-[#2f2420]">
+          <Link href="/handmade" className="rounded-xl bg-[#3d302c] px-6 py-3 text-[12px] font-semibold text-white transition hover:bg-[#2f2420]">
             Дэлгүүр үзэх
           </Link>
           <Link href="/courses" className="rounded-xl border border-[#eadfd5] px-6 py-3 text-[12px] font-semibold text-[#2f2420] transition hover:border-[#a24456] hover:text-[#a24456]">

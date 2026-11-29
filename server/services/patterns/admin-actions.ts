@@ -33,7 +33,7 @@ export async function savePatternAction(_state: FormState, formData: FormData): 
         return materialId ? { name: materialName, materialId } : { name: materialName };
       });
 
-      const [uploadedCover] = await uploadImages([formData.get("cover") ?? ""], "patterns");
+      const [uploadedCover] = await uploadImages([formData.get("cover") ?? ""]);
       const coverImage = uploadedCover ?? existing?.coverImage ?? "";
       const file = formData.get("file");
       const filePath = file instanceof File && file.size > 0 ? await savePatternFile(id, file) : (existing?.filePath ?? "");

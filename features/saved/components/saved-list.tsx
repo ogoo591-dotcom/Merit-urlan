@@ -8,7 +8,7 @@ import { SaveButton } from "@/features/saved/components/save-button";
 import { useSaved } from "@/features/saved/components/saved-provider";
 
 // Хуучин (/shop/...) хадгалсан бараа redirect-ээр шинэ хуудас руу шилжинэ.
-const storeCategories = ["products", "materials"];
+const storeCategories = ["handmade", "materials", "products"];
 
 export function SavedList() {
   const { items } = useSaved();
@@ -24,7 +24,7 @@ export function SavedList() {
           Барааны зураг дээрх зүрхийг дарж хадгалаад, дараа нь эндээс хурдан олоорой.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link href="/products" className="rounded-xl bg-[#a24456] px-6 py-3.5 text-[12px] font-semibold text-white transition hover:bg-[#8a3748]">
+          <Link href="/handmade" className="rounded-xl bg-[#a24456] px-6 py-3.5 text-[12px] font-semibold text-white transition hover:bg-[#8a3748]">
             Бүтээгдэхүүн үзэх
           </Link>
           <Link href="/materials" className="rounded-xl border border-[#e3d6cb] px-6 py-3.5 text-[12px] font-semibold text-[#2f2420] transition hover:border-[#a24456] hover:text-[#a24456]">
