@@ -1,22 +1,30 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { Eye, EyeOff, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import Image from "next/image";
-import { useMemo } from "react";
+import { useMemo, useState, useTransition } from "react";
 
 import { createDataTableColumns } from "@/components/common/data-table/columns";
 import { DataTable } from "@/components/common/data-table/data-table";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { FormSubmitButton } from "@/components/common/form-submit-button";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ProductDialog } from "@/features/admin/components/product-dialog";
 import { StatusPill } from "@/features/admin/components/ui";
 import { formatPrice } from "@/lib/format";
 import type { TableQuery } from "@/lib/table-query";
 import { cn } from "@/lib/utils";
-import { deleteProductAction, updateStockAction } from "@/server/services/catalog/admin-actions";
-import { productTypeLabels, type ProductType, type StoreProduct } from "@/types/catalog";
+import { deleteProductAction, setProductActiveAction, updateStockAction } from "@/server/services/catalog/admin-actions";
+import type { CategoryTrees, OriginOption, StoreProduct } from "@/types/catalog";
 
-type FormOptions = { categories: string[]; subcategories: string[]; brands: string[] };
+type FormOptions = { categories: CategoryTrees; brands: string[]; origins: OriginOption[] };
 
 const helper = createDataTableColumns<StoreProduct>();
 const productId = (product: StoreProduct) => product.id;
@@ -25,13 +33,11 @@ export function ProductsTable({
   rows,
   total,
   query,
-  type,
   options,
 }: {
   rows: StoreProduct[];
   total: number;
   query: TableQuery;
-  type: ProductType;
   options: FormOptions;
 }) {
   const columns = useMemo(
@@ -43,7 +49,8 @@ export function ProductsTable({
           cell: ({ row }) => (
             <div className="flex items-center gap-3">
               <Image src={row.original.images[0] ?? "/Logo.png"} alt="" width={40} height={40} className="size-10 rounded-lg bg-[#faf7f6] object-contain" />
-              <span className="font-medium">{row.original.name}</span>
+              <span className={cn("font-medium", row.original.isActive === false && "text-muted-foreground")}>{row.original.name}</span>
+              {row.original.isActive === false ? <StatusPill className="bg-[#efe9e4] text-[#7a6b63]">Нуусан</StatusPill> : null}
             </div>
           ),
         }),
@@ -78,38 +85,7 @@ export function ProductsTable({
           id: "actions",
           header: () => <span className="sr-only">Үйлдэл</span>,
           meta: { className: "w-0" },
-          cell: ({ row }) => (
-            <div className="flex items-center justify-end gap-1">
-              <ProductDialog
-                product={row.original}
-                defaultType={row.original.type}
-                {...options}
-                trigger={{
-                  variant: "ghost",
-                  size: "sm",
-                  className: "text-primary",
-                  children: (
-                    <>
-                      <Pencil aria-hidden /> Засах
-                    </>
-                  ),
-                }}
-              />
-              <ConfirmDialog
-                title={`"${row.original.name}"-г устгах уу?`}
-                description="Сайтаас алга болно. Хуучин захиалгын мэдээлэл хэвээр үлдэнэ."
-                action={deleteProductAction}
-                fields={{ id: row.original.id }}
-                trigger={{
-                  variant: "ghost",
-                  size: "icon-sm",
-                  className: "text-destructive",
-                  "aria-label": `${row.original.name} устгах`,
-                  children: <Trash2 aria-hidden />,
-                }}
-              />
-            </div>
-          ),
+          cell: ({ row }) => <ProductActions product={row.original} options={options} />,
         }),
       ]),
     [options],
@@ -124,14 +100,53 @@ export function ProductsTable({
       getRowId={productId}
       emptyText="Бараа алга"
       searchPlaceholder="Нэр, ангиллаар хайх"
-      tabs={{
-        param: "type",
-        label: "Төрлөөр шүүх",
-        value: type,
-        options: (["HANDMADE", "MATERIAL"] as const).map((value) => ({ value, label: productTypeLabels[value] })),
-      }}
       tableClassName="min-w-[760px]"
     />
+  );
+}
+
+// Мөрийн «⋯» цэс: засах, дэлгүүрээс нуух/харуулах, устгах. Цонхнууд цэснээс гадна (цэс хаагдахад unmount болохгүй).
+function ProductActions({ product, options }: { product: StoreProduct; options: FormOptions }) {
+  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
+  const [pending, startTransition] = useTransition();
+  const active = product.isActive !== false;
+
+  return (
+    <div className="flex justify-end">
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`${product.name} — үйлдэл`} disabled={pending} />}>
+          <MoreHorizontal aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-48 text-[12px]">
+          <DropdownMenuItem onClick={() => setDialog("edit")}>
+            <Pencil aria-hidden /> Засах
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => startTransition(() => setProductActiveAction(product.id, !active))}>
+            {active ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+            {active ? "Дэлгүүрээс нуух" : "Дэлгүүрт харуулах"}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={() => setDialog("delete")}>
+            <Trash2 aria-hidden /> Устгах
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <ProductDialog
+        product={product}
+        defaultType={product.type}
+        {...options}
+        open={dialog === "edit"}
+        onOpenChange={(open) => setDialog(open ? "edit" : null)}
+      />
+      <ConfirmDialog
+        title={`"${product.name}"-г устгах уу?`}
+        action={deleteProductAction}
+        fields={{ id: product.id }}
+        open={dialog === "delete"}
+        onOpenChange={(open) => setDialog(open ? "delete" : null)}
+      />
+    </div>
   );
 }
 

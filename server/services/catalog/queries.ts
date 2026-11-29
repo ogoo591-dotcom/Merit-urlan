@@ -3,17 +3,23 @@ import "server-only";
 import { tableOffset, type Paged, type TableQuery } from "@/lib/table-query";
 import * as brandRepo from "@/server/repository/catalog/brand";
 import * as categoryRepo from "@/server/repository/catalog/category";
+import * as originRepo from "@/server/repository/catalog/origin";
 import * as productRepo from "@/server/repository/catalog/product";
 import * as productColorRepo from "@/server/repository/catalog/product-color";
 import * as productImageRepo from "@/server/repository/catalog/product-image";
 import { publicImageUrl } from "@/server/storage/images";
 import {
   productColors,
+  type AdminCategoryNode,
+  type AdminOrigin,
   type AdminProductSort,
   type Availability,
   type Catalog,
   type CatalogFilters,
+  type CategoryNode,
+  type CategoryTrees,
   type ColorKey,
+  type OriginOption,
   type ProductSort,
   type ProductType,
   type StoreProduct,
@@ -24,12 +30,14 @@ import {
 
 async function toStoreProducts(
   rows: productRepo.Product[],
+  loadedCategories?: categoryRepo.CategoryWithType[],
 ): Promise<StoreProduct[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
-  const [categories, brands, images, colors] = await Promise.all([
-    categoryRepo.listCategories(),
+  const [categories, brands, origins, images, colors] = await Promise.all([
+    loadedCategories ?? categoryRepo.listCategories(),
     brandRepo.listBrands(),
+    originRepo.listOrigins(),
     productImageRepo.listImagesByProductIds(ids),
     productColorRepo.listColorsByProductIds(ids),
   ]);
@@ -37,6 +45,7 @@ async function toStoreProducts(
     categories.map((category) => [category.id, category]),
   );
   const brandById = new Map(brands.map((brand) => [brand.id, brand.name]));
+  const originById = new Map(origins.map((origin) => [origin.id, origin.name]));
   const group = <T>(
     list: T[],
     key: (item: T) => string,
@@ -71,6 +80,8 @@ async function toStoreProducts(
       price: row.price,
       images: imagesOf.get(row.id) ?? [],
       category: (parent ?? own).name,
+      categoryId: own.id,
+      topCategoryId: (parent ?? own).id,
       type: own.typeCode,
       stock: row.stock,
       availability: row.availability,
@@ -78,13 +89,89 @@ async function toStoreProducts(
       ...(parent ? { subcategory: own.name } : {}),
       ...(brand ? { brand } : {}),
       ...(itemColors.length ? { colors: itemColors } : {}),
-      ...(row.origin ? { origin: row.origin } : {}),
+      ...(row.originId ? { originId: row.originId, origin: originById.get(row.originId) } : {}),
+      isActive: row.isActive,
     };
   });
 }
 
+// Дэлгүүрийн жагсаалт: нуусан ангилал (эсвэл эцэг нь нуусан) доторх бараа харагдахгүй. Шууд линк (getProduct) ажиллана.
 async function loadProducts(type?: ProductType) {
-  return toStoreProducts(await productRepo.listProducts({ type }));
+  const [rows, categories] = await Promise.all([productRepo.listProducts({ type }), categoryRepo.listCategories()]);
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  const shown = (id: string) => {
+    const own = byId.get(id);
+    const parent = own?.parentId ? byId.get(own.parentId) : undefined;
+    return !!own?.isActive && (!parent || parent.isActive);
+  };
+  return toStoreProducts(rows.filter((row) => shown(row.categoryId)), categories);
+}
+
+// ---- Ангилал ----
+
+// Дэлгүүрт (includeHidden = false) нуусан ангилал, нуусан гарал үүсэл харагдахгүй.
+function toCategoryTrees(rows: categoryRepo.CategoryWithType[], origins: originRepo.Origin[], includeHidden: boolean): CategoryTrees {
+  const shown = rows.filter((row) => includeHidden || row.isActive);
+  const originById = new Map(origins.filter((origin) => includeHidden || origin.isActive).map((origin) => [origin.id, origin]));
+  const node = (row: categoryRepo.CategoryWithType): CategoryNode => ({
+    id: row.id,
+    type: row.typeCode,
+    parentId: row.parentId,
+    name: row.name,
+    position: row.position,
+    isActive: row.isActive,
+    ...(row.originId && originById.has(row.originId) ? { origin: toOriginRef(originById.get(row.originId)!) } : {}),
+    children: shown.filter((child) => child.parentId === row.id).map(node),
+  });
+  const tops = shown.filter((row) => !row.parentId).map(node);
+  return { HANDMADE: tops.filter((top) => top.type === "HANDMADE"), MATERIAL: tops.filter((top) => top.type === "MATERIAL") };
+}
+
+const toOriginRef = (origin: originRepo.Origin) => ({ id: origin.id, name: origin.name, position: origin.position });
+const toOriginOption = (origin: originRepo.Origin): OriginOption => ({ ...toOriginRef(origin), isActive: origin.isActive });
+
+// Дэлгүүр (drawer, шүүлтүүр): зөвхөн идэвхтэй ангилал, position-оор эрэмбэлсэн.
+export async function getStoreCategories(): Promise<CategoryTrees> {
+  const [rows, origins] = await Promise.all([categoryRepo.listCategories(), originRepo.listOrigins()]);
+  return toCategoryTrees(rows, origins, false);
+}
+
+// Дэлгүүрийн «Улс» шүүлтүүрийн зөвшөөрөгдөх утга (идэвхтэй гарал үүсэл).
+export async function getStoreOrigins(): Promise<OriginOption[]> {
+  return (await originRepo.listOrigins()).filter((origin) => origin.isActive).map(toOriginOption);
+}
+
+// Админ: гарал үүсэл бүхэн, хэдэн ангилал/бараа ашиглаж буйтай нь.
+export async function getAdminOrigins(): Promise<AdminOrigin[]> {
+  const [origins, categories, counts] = await Promise.all([
+    originRepo.listOrigins(),
+    categoryRepo.listCategories(),
+    productRepo.countProductsByOrigin(),
+  ]);
+  return origins.map((origin) => ({
+    ...toOriginOption(origin),
+    categoryCount: categories.filter((category) => category.originId === origin.id).length,
+    productCount: counts.find((item) => item.originId === origin.id)?.active ?? 0,
+    linkedCount: counts.find((item) => item.originId === origin.id)?.linked ?? 0,
+  }));
+}
+
+// Админы ангиллын хуудас: нуусныг оруулж, барааны тоотой.
+export async function getAdminCategories(): Promise<Record<ProductType, AdminCategoryNode[]>> {
+  const [rows, counts, origins] = await Promise.all([
+    categoryRepo.listCategories(),
+    productRepo.countProductsByCategory(),
+    originRepo.listOrigins(),
+  ]);
+  const countOf = new Map(counts.map((item) => [item.categoryId, item]));
+  const withCounts = (node: CategoryNode): AdminCategoryNode => ({
+    ...node,
+    productCount: countOf.get(node.id)?.active ?? 0,
+    linkedCount: countOf.get(node.id)?.linked ?? 0,
+    children: node.children.map(withCounts),
+  });
+  const trees = toCategoryTrees(rows, origins, true);
+  return { HANDMADE: trees.HANDMADE.map(withCounts), MATERIAL: trees.MATERIAL.map(withCounts) };
 }
 
 function matches(item: StoreProduct, query: string) {
@@ -99,19 +186,16 @@ function matches(item: StoreProduct, query: string) {
 
 export async function getProducts({
   type,
-  category,
   sort = "default",
   query,
 }: {
   type?: ProductType;
-  category?: string;
   sort?: ProductSort;
   query?: string;
 }): Promise<StoreProduct[]> {
   const items = (await loadProducts(type)).filter(
     (item) =>
       (!type || item.type === type) &&
-      (!category || item.category === category) &&
       (!query || matches(item, query)),
   );
   return sortItems(items, sort);
@@ -129,15 +213,10 @@ export async function getAdminProducts(type: ProductType, query: TableQuery<Admi
   return { rows: await toStoreProducts(rows), total };
 }
 
-// Барааны формын санал болгох жагсаалт (ангилал, дэд ангилал, брэнд).
-export async function getProductFormOptions() {
-  const [categories, brands] = await Promise.all([categoryRepo.listCategories(), brandRepo.listBrands()]);
-  const names = (list: typeof categories) => [...new Set(list.map((category) => category.name))];
-  return {
-    categories: names(categories.filter((category) => !category.parentId)),
-    subcategories: names(categories.filter((category) => category.parentId)),
-    brands: brands.map((brand) => brand.name),
-  };
+// Барааны форм: ангиллын мод, гарал үүсэл (нуусныг оруулна) ба брэндийн санал болгох жагсаалт.
+export async function getProductFormOptions(): Promise<{ categories: CategoryTrees; brands: string[]; origins: OriginOption[] }> {
+  const [categories, brands, origins] = await Promise.all([categoryRepo.listCategories(), brandRepo.listBrands(), originRepo.listOrigins()]);
+  return { categories: toCategoryTrees(categories, origins, true), brands: brands.map((brand) => brand.name), origins: origins.map(toOriginOption) };
 }
 
 function sortItems(items: StoreProduct[], sort: ProductSort) {
@@ -174,11 +253,12 @@ export async function getCatalog(filters: CatalogFilters): Promise<Catalog> {
   const searched = filters.query
     ? ofType.filter((item) => matches(item, filters.query!))
     : ofType;
-  const inCategory = searched.filter(
-    (item) => !filters.category || item.category === filters.category,
-  );
-  const scope = inCategory.filter(
-    (item) => !filters.subcategory || item.subcategory === filters.subcategory,
+  // Дээд ангиллын id бол бүх дэд ангиллынх нь бараа, дэд ангиллын id бол зөвхөн тэр.
+  const scope = searched.filter(
+    (item) =>
+      !filters.categoryId ||
+      item.topCategoryId === filters.categoryId ||
+      item.categoryId === filters.categoryId,
   );
 
   const has = <T>(list: T[] | undefined, value: T | undefined) =>
@@ -186,7 +266,7 @@ export async function getCatalog(filters: CatalogFilters): Promise<Catalog> {
   const filtered = scope.filter(
     (item) =>
       has(filters.brands, item.brand) &&
-      has(filters.origins, item.origin) &&
+      has(filters.origins, item.originId) &&
       has(filters.availability, item.availability) &&
       (!filters.colors?.length ||
         filters.colors.some((color) => item.colors?.includes(color))) &&
@@ -207,6 +287,11 @@ export async function getCatalog(filters: CatalogFilters): Promise<Catalog> {
     }));
 
   const colorCounts = countBy(scope, (item) => item.colors);
+  const names = new Map<string, string>();
+  for (const item of searched) {
+    if (item.topCategoryId) names.set(item.topCategoryId, item.category);
+    if (item.categoryId && item.subcategory) names.set(item.categoryId, item.subcategory);
+  }
   return {
     items: sortItems(filtered, filters.sort ?? "default").slice(
       (page - 1) * perPage,
@@ -216,17 +301,22 @@ export async function getCatalog(filters: CatalogFilters): Promise<Catalog> {
     page,
     pageCount,
     perPage,
-    categories: toOptions(countBy(searched, (item) => item.category)).map(
-      (category) => ({
-        ...category,
-        subcategories: toOptions(
-          countBy(
-            searched.filter((item) => item.category === category.value),
-            (item) => item.subcategory,
+    // value = ангиллын id, label = нэр.
+    categories: toOptions(
+      countBy(searched, (item) => item.topCategoryId),
+      (id) => names.get(id) ?? id,
+    ).map((category) => ({
+      ...category,
+      subcategories: toOptions(
+        countBy(
+          searched.filter(
+            (item) => item.topCategoryId === category.value && item.subcategory,
           ),
+          (item) => item.categoryId,
         ),
-      }),
-    ),
+        (id) => names.get(id) ?? id,
+      ),
+    })),
     facets: {
       brands: toOptions(countBy(scope, (item) => item.brand)).sort((a, b) =>
         a.label.localeCompare(b.label),
@@ -239,7 +329,11 @@ export async function getCatalog(filters: CatalogFilters): Promise<Catalog> {
           count: colorCounts.get(key)!,
           swatch: productColors[key].hex,
         })),
-      origins: toOptions(countBy(scope, (item) => item.origin)),
+      // value = md_origin.id, label = нэр.
+      origins: toOptions(
+        countBy(scope, (item) => item.originId),
+        (id) => scope.find((item) => item.originId === id)?.origin ?? id,
+      ),
       availability: toOptions(
         countBy(scope, (item) => item.availability),
         (value) => availabilityLabels[value as Availability],
@@ -258,6 +352,12 @@ export async function searchProducts(
         .filter((item) => matches(item, trimmed))
         .slice(0, limit)
     : [];
+}
+
+// Админ (засах): нуусан бараа ч олдоно.
+export async function getAdminProduct(id: string): Promise<StoreProduct | null> {
+  const row = await productRepo.findAdminProduct(id);
+  return row ? (await toStoreProducts([row]))[0] : null;
 }
 
 export async function getProduct(id: string): Promise<StoreProduct | null> {

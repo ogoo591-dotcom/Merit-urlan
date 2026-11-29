@@ -1,17 +1,66 @@
-// Mock өгөгдлийг (server/mock, lib/navigation) хоосон DB рүү хуулна. Ажиллуулах: npm run db:seed
+// Mock өгөгдлийг (server/mock) болон анхны ангиллыг хоосон DB рүү хуулна. Ажиллуулах: npm run db:seed
 // Бараа аль хэдийн байвал юу ч хийхгүй. Бүгд нэг transaction-д — алдаа гарвал юу ч бичигдэхгүй.
 import Module from "node:module";
+import { randomUUID } from "node:crypto";
 
 // server/ файлууд "server-only" import хийдэг (Next-ээс гадна алдаа шиддэг) — скриптэд хоосон модулиар орлуулна.
 const loader = Module as unknown as { _load: (request: string, ...rest: unknown[]) => unknown };
 const originalLoad = loader._load;
 loader._load = (request, ...rest) => (request === "server-only" ? {} : originalLoad(request, ...rest));
 
+type SeedSub = { name: string; origin?: string };
+
+// Анхны гарал үүсэл (md_origin), drawer-ийн дарааллаар.
+const seedOrigins = ["Турк", "Хятад"];
+type SeedCategory = { name: string; subs: SeedSub[] };
+
+// Анхны ангилал (дараа нь /admin/categories-оос удирдана). Prod-д лавлах өгөгдлийг тусад нь оруулна.
+const seedCategories: Record<"HANDMADE" | "MATERIAL", SeedCategory[]> = {
+  HANDMADE: [
+    { name: "Сүлжмэл бүтээгдэхүүн", subs: [{ name: "Тоглоом" }, { name: "Бусад" }] },
+    { name: "Бэлгийн багц", subs: [] },
+    {
+      name: "Зүү ороосон бүтээл",
+      subs: [
+        { name: "Хавтага" },
+        { name: "Даалин" },
+        { name: "Бүс" },
+      ],
+    },
+  ],
+  MATERIAL: [
+    {
+      name: "Нэхмэлийн утас",
+      subs: [
+        { name: "Навчтай", origin: "Хятад" },
+        { name: "Combed cotton", origin: "Хятад" },
+        { name: "Буржгар", origin: "Хятад" },
+        { name: "Хамбан", origin: "Хятад" },
+        { name: "Suide cotton", origin: "Хятад" },
+        { name: "Alize", origin: "Турк" },
+        { name: "Wolans", origin: "Турк" },
+      ],
+    },
+    {
+      name: "Туслах материал",
+      subs: [
+        { name: "Дэгээ зүү" },
+        { name: "Дүүргэгч" },
+        { name: "Сүлжмэлийн зүү" },
+        { name: "Нүд, хамар" },
+        { name: "Товч" },
+        { name: "Синель утас" },
+        { name: "Цүнхний материал" },
+        { name: "Хэрэгсэл" },
+      ],
+    },
+  ],
+};
+
 async function main() {
   process.loadEnvFile(".env.local");
 
   const { getDb } = await import("@/server/db/client");
-  const { catalogCategories } = await import("@/lib/navigation");
   const { productColors } = await import("@/types/catalog");
   const { mockProducts } = await import("@/server/mock/products");
   const { mockCourses } = await import("@/server/mock/courses");
@@ -21,6 +70,7 @@ async function main() {
   const brand = await import("@/server/repository/catalog/brand");
   const categoryType = await import("@/server/repository/catalog/category-type");
   const category = await import("@/server/repository/catalog/category");
+  const origin = await import("@/server/repository/catalog/origin");
   const product = await import("@/server/repository/catalog/product");
   const productImage = await import("@/server/repository/catalog/product-image");
   const productColor = await import("@/server/repository/catalog/product-color");
@@ -58,6 +108,16 @@ async function main() {
     const brandIds = new Map((await brand.insertBrands(brandNames.map((name) => ({ name })), tx)).map((row) => [row.name, row.id]));
 
     // Ангилал: "<type>|<нэр>" ба "<type>|<нэр>|<дэд нэр>" → id
+    const originIds = new Map(
+      (await origin.insertOrigins(seedOrigins.map((name, position) => ({ name, position })), tx)).map((row) => [row.name, row.id]),
+    );
+    const originIdOf = (name?: string) => {
+      if (!name) return null;
+      const id = originIds.get(name);
+      if (!id) throw new Error(`Гарал үүсэл олдсонгүй: ${name}`);
+      return id;
+    };
+
     const types = await categoryType.insertCategoryTypes(
       [
         { code: "HANDMADE", name: "Бүтээгдэхүүн" },
@@ -67,17 +127,20 @@ async function main() {
     );
     const categoryIds = new Map<string, string>();
     for (const { id: typeId, code: type } of types) {
-      for (const [position, top] of catalogCategories[type].entries()) {
-        const [parent] = await category.insertCategories([{ typeId, slug: top.slug, name: top.label, position }], tx);
-        categoryIds.set(`${type}|${top.label}`, parent.id);
-        const subs = top.groups.flatMap((group) => group.subs);
+      for (const [position, top] of seedCategories[type].entries()) {
+        const [parent] = await category.insertCategories([{ typeId, name: top.name, position }], tx);
+        categoryIds.set(`${type}|${top.name}`, parent.id);
         const children = await category.insertCategories(
-          subs.map((sub, index) => ({ typeId, parentId: parent.id, slug: sub.slug, name: sub.label, position: index })),
+          top.subs.map((sub, index) => ({ typeId, parentId: parent.id, name: sub.name, originId: originIdOf(sub.origin), position: index })),
           tx,
         );
-        for (const child of children) categoryIds.set(`${type}|${top.label}|${child.name}`, child.id);
+        for (const child of children) categoryIds.set(`${type}|${top.name}|${child.name}`, child.id);
       }
     }
+
+    // md_product.id = uuid: mock-ийн id (navchtai-green г.м.) → шинэ uuid; зураг, өнгө, схемийн материал үүгээр холбогдоно.
+    const productIds = new Map(mockProducts.map((item) => [item.id, randomUUID()]));
+    const productIdOf = (mockId: string) => productIds.get(mockId)!;
 
     await product.insertProducts(
       mockProducts.map((item, index) => {
@@ -85,7 +148,7 @@ async function main() {
         const categoryId = categoryIds.get(key);
         if (!categoryId) throw new Error(`Ангилал олдсонгүй: ${key} (${item.id})`);
         return {
-          id: item.id,
+          id: productIdOf(item.id),
           categoryId,
           brandId: item.brand ? brandIds.get(item.brand) : null,
           name: item.name,
@@ -94,18 +157,18 @@ async function main() {
           stock: item.stock,
           availability: item.availability,
           leadDays: item.leadDays ?? null,
-          origin: item.origin ?? null,
+          originId: originIdOf(item.origin),
           createdAt: at(-index),
         };
       }),
       tx,
     );
     await productImage.insertProductImages(
-      mockProducts.flatMap((item) => item.images.map((path, position) => ({ productId: item.id, path, position }))),
+      mockProducts.flatMap((item) => item.images.map((path, position) => ({ productId: productIdOf(item.id), path, position }))),
       tx,
     );
     await productColor.insertProductColors(
-      mockProducts.flatMap((item) => [...new Set(item.colors ?? [])].map((colorKey) => ({ productId: item.id, colorKey }))),
+      mockProducts.flatMap((item) => [...new Set(item.colors ?? [])].map((colorKey) => ({ productId: productIdOf(item.id), colorKey }))),
       tx,
     );
 
@@ -174,7 +237,7 @@ async function main() {
         item.materials.map((entry, position) => ({
           patternId: item.id,
           name: entry.name,
-          productId: entry.materialId ?? null,
+          productId: entry.materialId ? (productIds.get(entry.materialId) ?? null) : null,
           position,
         })),
       ),
@@ -183,14 +246,8 @@ async function main() {
   });
 
   console.log(
-    `✓ Seed: ${mockProducts.length} бараа, ${mockCourses.length} сургалт, ${mockPatterns.length} схем, ${categoryCount(catalogCategories)} ангилал`,
+    `✓ Seed: ${mockProducts.length} бараа, ${mockCourses.length} сургалт, ${mockPatterns.length} схем, ${Object.values(seedCategories).flat().reduce((sum, top) => sum + 1 + top.subs.length, 0)} ангилал`,
   );
-}
-
-function categoryCount(categories: Record<string, Array<{ groups: Array<{ subs: unknown[] }> }>>) {
-  return Object.values(categories)
-    .flat()
-    .reduce((sum, top) => sum + 1 + top.groups.flatMap((group) => group.subs).length, 0);
 }
 
 main()

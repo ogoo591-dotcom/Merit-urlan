@@ -91,7 +91,7 @@ export const rlCourseMaterial = pgTable(
     courseId: text()
       .notNull()
       .references(() => mdCourse.id, { onDelete: "cascade" }),
-    productId: text()
+    productId: uuid()
       .notNull()
       .references(() => mdProduct.id, { onDelete: "cascade" }),
     position: integer().notNull().default(0),

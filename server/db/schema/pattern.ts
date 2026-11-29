@@ -37,7 +37,7 @@ export const mdPatternMaterial = pgTable(
       .notNull()
       .references(() => mdPattern.id, { onDelete: "cascade" }),
     name: text().notNull(),
-    productId: text().references(() => mdProduct.id, { onDelete: "set null" }),
+    productId: uuid().references(() => mdProduct.id, { onDelete: "set null" }),
     position: integer().notNull().default(0),
     ...timestamps,
   },

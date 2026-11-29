@@ -40,7 +40,7 @@ export const mdOrderItem = pgTable(
     orderId: integer()
       .notNull()
       .references(() => mdOrder.id, { onDelete: "cascade" }),
-    productId: text().references(() => mdProduct.id, { onDelete: "set null" }),
+    productId: uuid().references(() => mdProduct.id, { onDelete: "set null" }),
     name: text().notNull(),
     image: text(),
     price: integer().notNull(),

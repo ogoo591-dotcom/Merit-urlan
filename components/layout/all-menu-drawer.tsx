@@ -7,12 +7,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
+import { getDrawerCategories } from "@/server/services/catalog/actions";
 import { getDrawerCourses } from "@/server/services/courses/actions";
+import type { CategoryTrees } from "@/types/catalog";
 import type { DrawerCourse } from "@/types/courses";
 import { useAuthModal } from "@/features/auth/components/auth-modal-provider";
 import { MessengerConfirmDialog } from "@/components/common/messenger-confirm-dialog";
 import { formatPrice } from "@/lib/format";
-import { navSections, utilityLinks, type NavCard } from "@/lib/navigation";
+import { catalogCards, navSections, utilityLinks, type NavCard } from "@/lib/navigation";
 
 const focusableSelector = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -30,6 +32,18 @@ export function AllMenuDrawer({ onClose }: { onClose: () => void }) {
   // Сургалтын жагсаалт: "Сургалт" хэсэг анх нээгдэхэд сервероос нэг удаа уншина. null = уншиж байна.
   const [courses, setCourses] = useState<DrawerCourse[] | "error" | null>(null);
   const needsCourses = active?.layout === "courses";
+  // Бараа, материалын ангилал (md_category): drawer нээгдэхэд нэг удаа уншина. null = уншиж байна.
+  const [categories, setCategories] = useState<CategoryTrees | "error" | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getDrawerCategories()
+      .then((trees) => !cancelled && setCategories(trees))
+      .catch(() => !cancelled && setCategories("error"));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!needsCourses || courses !== null) return;
@@ -241,9 +255,14 @@ export function AllMenuDrawer({ onClose }: { onClose: () => void }) {
 
             {active.layout === "courses" ? (
               <CourseList courses={courses} onNavigate={onClose} />
+            ) : active.layout === "catalog" && (categories === null || categories === "error") ? (
+              <PanelStatus loading={categories === null} error="Ангиллыг уншиж чадсангүй. Дахин оролдоно уу." />
             ) : (
               <ul className="grid grid-cols-2 gap-3 p-6">
-                {active.cards.map((card) => (
+                {(active.layout === "catalog" && active.catalogType && categories && categories !== "error"
+                  ? catalogCards(active.catalogType, categories[active.catalogType])
+                  : active.cards
+                ).map((card) => (
                   <NavCardItem key={card.label} card={card} onNavigate={onClose} onMessenger={() => setMessengerOpen(true)} />
                 ))}
               </ul>
@@ -340,14 +359,18 @@ function NavCardItem({ card, onNavigate, onMessenger }: { card: NavCard; onNavig
 }
 
 // "Сургалт" хэсэг: ангилалгүй, бүх сургалт доошоо цуварсан жагсаалт.
+function PanelStatus({ loading, error }: { loading: boolean; error: string }) {
+  return loading ? (
+    <p className="flex items-center justify-center gap-2 p-10 text-[12px] text-[#7a6b63]">
+      <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> Уншиж байна…
+    </p>
+  ) : (
+    <p className="p-10 text-center text-[12px] text-[#7a6b63]">{error}</p>
+  );
+}
+
 function CourseList({ courses, onNavigate }: { courses: DrawerCourse[] | "error" | null; onNavigate: () => void }) {
-  if (courses === null) {
-    return (
-      <p className="flex items-center justify-center gap-2 p-10 text-[12px] text-[#7a6b63]">
-        <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> Уншиж байна…
-      </p>
-    );
-  }
+  if (courses === null) return <PanelStatus loading error="" />;
   if (courses === "error" || !courses.length) {
     return (
       <p className="p-10 text-center text-[12px] text-[#7a6b63]">

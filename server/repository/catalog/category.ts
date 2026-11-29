@@ -22,5 +22,22 @@ export function listCategories(db: DbExecutor = getDb()): Promise<CategoryWithTy
     .select({ ...getTableColumns(mdCategory), typeCode: enumCategoryType.code })
     .from(mdCategory)
     .innerJoin(enumCategoryType, eq(enumCategoryType.id, mdCategory.typeId))
-    .orderBy(asc(mdCategory.position));
+    .orderBy(asc(mdCategory.position), asc(mdCategory.name));
+}
+
+export async function findCategory(id: string, db: DbExecutor = getDb()): Promise<CategoryWithType | null> {
+  const [row] = await db
+    .select({ ...getTableColumns(mdCategory), typeCode: enumCategoryType.code })
+    .from(mdCategory)
+    .innerJoin(enumCategoryType, eq(enumCategoryType.id, mdCategory.typeId))
+    .where(eq(mdCategory.id, id));
+  return row ?? null;
+}
+
+export async function updateCategory(id: string, values: Partial<NewCategory>, db: DbExecutor = getDb()) {
+  await db.update(mdCategory).set(values).where(eq(mdCategory.id, id));
+}
+
+export async function deleteCategory(id: string, db: DbExecutor = getDb()) {
+  await db.delete(mdCategory).where(eq(mdCategory.id, id));
 }

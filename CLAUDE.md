@@ -61,6 +61,30 @@ scripts/             db-check.ts, db-seed.ts (mock → DB)
 - features/* бие биенийхээ компонентыг хэрэглэж болно, гэхдээ тойрог үүсгэхгүй.
 - components/ui, components/common нь features/-ээс import хийхгүй. components/layout, components/providers (app shell) хийж болно.
 
+━━━ АДМИН ХУУДАСНЫ БҮТЭЦ (шинэ/засах route бүр үүнийг баримтална; жишээ: /admin/categories) ━━━
+- Layout: app/admin/layout.tsx (header + бүлэгтэй sidebar + breadcrumb, контент дотроо scroll). Шинэ route-ийг
+  features/admin/navigation.ts-ийн adminNavGroups-д нэмнэ — sidebar, breadcrumb хоёулаа тэндээс уншина.
+- Хуудас дээрээс доош: PageHeader (гарчиг + 1 мөр тайлбар; товчнууд баруун дээд, гарчигтай нэг түвшинд — үндсэн товч
+  хамгийн баруун талд, туслах нь outline-аар зүүн талд) → таб (pill Link, төлөв URL-д ?type=) → контентын карт (cardClass).
+- Жагсаалт: олон мөртэй бол common/data-table (сервер талд page/size/sort/q URL-д, PAGE_SIZES 20/50/100).
+  Цөөн, мод бүтэцтэй (ангилал г.м.) бол хуудаслалтгүй мод. Эрэмбэлэх ↑↓ товч хэрэгтэй гэж хэлээгүй бол нэмэхгүй.
+- Мөрийн үйлдэл: нэг «⋯» DropdownMenu (Засах, …, тусгаарлагч, Устгах = destructive). Устгах боломжгүй бол item
+  disabled + шалтгааныг доор нь DropdownMenuLabel-аар (DropdownMenuGroup дотор — Base UI шаарддаг). Төлөв (Идэвхтэй/
+  Нуусан) нь badge, солих нь цэснээс. Ашиглагдаж буй (FK restrict) мөрийг устгахгүй — нууна.
+- Диалог: header доор, footer (товчнууд)-ийн дээр үргэлж цонхны бүтэн өргөнтэй зураас — DialogHeader
+  className={dialogHeaderClass}, DialogFooter className={dialogFooterClass} (features/admin/components/ui.tsx).
+  Гарчгийн доор тайлбар текст (DialogDescription) бичихгүй. Баруун дээд ✕ байгаа цонхонд «Болих» товч давхардуулахгүй.
+  Үл хамаарах: ConfirmDialog — асуулт («…-г устгах уу?») нь гол агуулга, ✕ байхгүй тул «Болих» үлдэнэ.
+  Цэснээс нээх цонхыг open/onOpenChange-ээр (trigger-гүй), цэснээс гадна render хийнэ.
+- Маягтын сонголт: components/common/dropdown-select.tsx (shadcn DropdownMenu, утга нь hidden input) — native <select>
+  эсвэл shadcn Select биш.
+- Маягтын алдаа (бүх сайтад): хөтчийн «Please fill out this field» бөмбөлөг харуулахгүй — талбарын доор монгол текст.
+  const { errors, formProps } = useFormValidation() (hooks/use-form-validation.ts) → <form {...formProps}>, талбарт
+  aria-invalid={!!errors.<name>} + <FieldError message={errors.<name>} /> (components/common/field-error.tsx).
+  required/min/maxLength шалгалт хэвээр (зөвхөн харуулах арга солигдоно). Серверийн ерөнхий алдаа — дээд талд Notice.
+- UI текст хэмнэлттэй: хуудас, цонх, талбарын доор тайлбар/зөвлөгөө бичихгүй (зайлшгүй анхааруулгаас бусад).
+- Жагсаалттай route бүрт loading.tsx skeleton — хуудасны бүтэцтэй ижил (гарчиг, таб, мөрүүд).
+
 MOCK ГОРИМ (одоогийн шат):
 - Бүх өгөгдлийг server/services/<модуль>/ доторх функцуудаар (queries.ts, service.ts) дамжуулж ав (getProducts(), getCourses(), createOrder() г.м.). Одоогоор эдгээр функц server/mock/ (.mock-db/db.json) өгөгдлийг ашиглана. Дараа нь зөвхөн эдгээр функцын дотор талыг Supabase руу солиход бүх сайт ажилладаг байх ёстой.
 - Төлбөр: ДАНСААР ШИЛЖҮҮЛЭХ + АДМИН БАТАЛГААЖУУЛАХ (QPay merchant гэрээ хийгдэх хүртэл). Урсгалын тайлбар: types/payments.ts.
@@ -101,9 +125,16 @@ Merit урлан даалин урлаж зардаг, мөн даалин хи�
 Дуусаад npm run build ажиллуулж шалга.
 
 ━━━ АНГИЛЛЫН БҮТЭЦ ("☰ Бүгд" drawer, утас + компьютер) ━━━
-Эх сурвалж: lib/navigation.ts (catalogCategories, yarnGroups, navSections). Ангилал нэмэх/засахдаа зөвхөн тэнд өөрчил.
-Mock өгөгдөлд category/subcategory-г монгол нэрээр хадгална; URL-д slug ашиглана (/products?category=suljmel&sub=togloom).
-CatalogView нь slug ↔ нэрийг resolveCatalogParams / categorySlug / subSlug-аар хөрвүүлнэ (хуучин монгол нэртэй URL ч ажиллана).
+Эх сурвалж: md_category (2 түвшин, position, is_active, origin_id) — админ /admin/categories-оос удирдана. Кодонд ангилал бичихгүй.
+Гарал үүсэл: md_origin (Хятад, Турк …; position = drawer-ийн дараалал) — Материал табын «Шинэ гарал үүсэл», чипийн ⋯ цэс.
+md_category.origin_id, md_product.origin_id → md_origin (restrict). Барааных: дэд ангиллынх → эцэг ангиллынх → формд гараар. URL ?origin=<id>.
+Drawer: getDrawerCategories() → lib/navigation.ts catalogCards() (дүрс/limit нь cardStyle-д ангиллын нэрээр). Барааны форм: ангилал → дэд ангилал.
+URL-д ангиллын id: /handmade?category=<id> (дээд эсвэл дэд ангилал, slug байхгүй). Шүүлт StoreProduct.categoryId / topCategoryId-аар,
+category/subcategory нэр нь зөвхөн дэлгэцэнд. CatalogView id-г идэвхтэй модноос хайна (features/catalog/category-params.ts) — буруу/нуусан бол бүх бараа.
+Нэг түвшинд ангиллын нэр давхардахгүй (DB unique).
+Барааны id = uuid (md_product.id, DB gen_random_uuid; шинэ барааных зургийн хавтсанд хэрэгтэй тул сервер newProductId()-оор
+урьдчилан үүсгэнэ). Админд ID талбар байхгүй. URL /handmade/<uuid>. Хуучин slug id (сагс, хадгалсан) ирвэл repository isUuid-ээр шүүнэ.
+Нуусан ангилал (эсвэл эцэг нь нуусан): бараа нь жагсаалт, хайлтад гарахгүй, шууд линк ажиллана. Анхны ангилал: scripts/db-seed.ts.
 Drawer-ийн карт: гарчиг дээр дарахад тухайн ангиллын бүх бараа, гарчгийн доорх жижиг дэд жагсаалтын зүйл (доошоо цуварсан) дээр дарахад зөвхөн тэр дэд ангилал.
 "Бүгдийг харах" товч хэсэг бүрт байна.
 
@@ -113,12 +144,12 @@ Drawer-ийн карт: гарчиг дээр дарахад тухайн анг
    • Зүү ороосон бүтээл (zuu-oroosen) — дэд: Хавтага (khavtaga), Даалин (daalin), Бүс (bus)
    • Захиалгаар хийлгэх — хуудас биш: "Чат руу шилжих үү?" цонх (components/common/messenger-confirm-dialog.tsx) → "Тийм" бол Messenger шинэ таб.
 2. Материал (/materials)
-   • Нэхмэлийн утас (utas) — drawer-т "Турк утас", "Хятад утас" (→ ?category=utas&origin=...).
-     Брэнд/төрөл нь yarnGroups массивт (материалын хуудасны зүүн самбарт дэд ангилал болж харагдана):
+   • Нэхмэлийн утас — drawer-т "Турк утас", "Хятад утас" (→ ?category=<id>&origin=<id>).
+     Брэнд/төрөл нь дэд ангилал, гарал үүслээр (md_category.origin_id) бүлэглэнэ:
        Хятад утас: Навчтай, Combed cotton, Буржгар, Хамбан, Suide cotton
        Турк утас: Alize, Wolans
    • Туслах материал (tuslah) — дэд: Дэгээ зүү, Дүүргэгч, Сүлжмэлийн зүү, Нүд хамар, Товч, Синель утас, Цүнхний материал, Хэрэгсэл.
-     Drawer-т эхний 2-ыг харуулж, үлдсэнийг "+N" (catalogCard-ийн limit) болгоно.
+     Drawer-т эхний 2-ыг харуулж, үлдсэнийг "+N" (cardStyle-ийн limit) болгоно.
 3. Сургалт (/courses) — ангилалгүй, түвшингүй (анхан/дунд/ахисан гэж ангилахгүй). 3 сургалтын багц (server/mock/courses.ts):
    Хүүхдийн багц (kids-set), Шинэ жилийн багц (new-year-set), Ороолт малгайны багц (scarf-hat-set). Drawer-т бүх сургалт жагсаалтаар (нүүр зураг, нэр, хичээлийн тоо, үнэ, "1-р хичээл үнэгүй"),
    өгөгдлийг server/services/courses/actions.ts → getDrawerCourses() server action-оор уншина. /courses хуудасны зүүн самбарт "Ангиллууд" нь 3 багцын нэр (?package=<id>), түвшний шүүлтүүргүй.
