@@ -22,6 +22,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Устгах",
+  confirmVariant = "destructive",
   action,
   fields,
 }: {
@@ -29,6 +30,7 @@ export function ConfirmDialog({
   title: string;
   description?: ReactNode;
   confirmLabel?: string;
+  confirmVariant?: "default" | "destructive";
   action: (formData: FormData) => Promise<void>;
   fields: Record<string, string>;
 }) {
@@ -53,7 +55,7 @@ export function ConfirmDialog({
           ))}
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>Болих</DialogClose>
-            <FormSubmitButton variant="destructive" pendingText="Түр хүлээнэ үү…">
+            <FormSubmitButton variant={confirmVariant} pendingText="Түр хүлээнэ үү…">
               {confirmLabel}
             </FormSubmitButton>
           </DialogFooter>

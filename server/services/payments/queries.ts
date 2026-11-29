@@ -1,9 +1,10 @@
 import "server-only";
 
+import { tableOffset, type Paged, type TableQuery } from "@/lib/table-query";
 import * as paymentRepo from "@/server/repository/finance/payment";
 import * as paymentCourseRepo from "@/server/repository/finance/payment-course";
 import * as paymentPatternRepo from "@/server/repository/finance/payment-pattern";
-import type { Payment } from "@/types/payments";
+import type { AdminPaymentSort, Payment, PaymentStatus } from "@/types/payments";
 
 // Төлбөр унших. fin_payment + нээгдэх сургалт/схемийг Payment хэлбэр рүү угсарна.
 
@@ -30,8 +31,17 @@ async function toPayments(rows: paymentRepo.PaymentRow[]): Promise<Payment[]> {
   }));
 }
 
-export async function getPayments(status?: Payment["status"]): Promise<Payment[]> {
-  return toPayments(await paymentRepo.listPayments({ status }));
+// Админы хүснэгт: нэг хуудас + статус бүрийн тоо (табууд).
+export async function getAdminPayments(
+  status: PaymentStatus | undefined,
+  query: TableQuery<AdminPaymentSort>,
+): Promise<Paged<Payment> & { counts: Partial<Record<PaymentStatus, number>> }> {
+  const search = query.q || undefined;
+  const [{ rows, total }, counts] = await Promise.all([
+    paymentRepo.listPaymentsPage({ status, search, sort: { column: query.sort.id, desc: query.sort.desc }, limit: query.size, offset: tableOffset(query) }),
+    paymentRepo.countPaymentsPerStatus(search),
+  ]);
+  return { rows: await toPayments(rows), total, counts: Object.fromEntries(counts.map((item) => [item.status, item.count])) };
 }
 
 export async function getPaymentsByUser(userId: string): Promise<Payment[]> {

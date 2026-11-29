@@ -42,7 +42,10 @@ types/<модуль>.ts    client + server-ийн дундын төрөл, label
 features/<хэсэг>/    FRONTEND: components/*.tsx + хэсгийн туслах .ts (home, about, catalog, courses, patterns,
                      cart, checkout, saved, account, notifications, feedback, auth, admin)
 components/          дундын UI: ui/ (ЗӨВХӨН shadcn — npx shadcn add-аар нэмж, өнгө/хэмжээг сайтад тааруулна), common/ (өөрсдийн дундын
-                     компонент, ui/-г ашиглана: form-submit-button, confirm-dialog), layout/ (header, footer, drawer), providers/
+                     компонент, ui/-г ашиглана: form-submit-button, confirm-dialog, data-table/), layout/ (header, footer, drawer), providers/
+                     Админы хүснэгт = common/data-table (TanStack Table v9, сервер талд): page.tsx parseTableQuery (lib/table-query.ts) →
+                     service getAdminX(query) → repository listXPage (sort whitelist, likeContains, limit/offset + $count) →
+                     features/admin/components/x-table.tsx ("use client", багана). Төлөв бүгд URL-д (page, size, sort, q + таб).
 hooks/               дундын client hook
 lib/                 client + server дундын туслахууд: format, redirect, site-config, navigation, content/, progress, local-store
 db/migrations/       drizzle-kit-ийн гаралт (db:generate → db:migrate). Storage bucket-ийн SQL ч энд (custom migration)

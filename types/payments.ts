@@ -15,6 +15,10 @@ export const paymentStatusLabel: Record<PaymentStatus, string> = {
   rejected: "Татгалзсан",
 };
 
+// Админы төлбөрийн хүснэгтийн эрэмбэлэх баганууд.
+export const adminPaymentSorts = ["createdAt", "amount"] as const;
+export type AdminPaymentSort = (typeof adminPaymentSorts)[number];
+
 export const paymentStatusTone: Record<PaymentStatus, string> = {
   pending: "bg-[#fdf0dc] text-[#9a6412]",
   approved: "bg-[#e3f2e6] text-[#2e7a43]",

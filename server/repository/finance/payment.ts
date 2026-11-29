@@ -1,9 +1,10 @@
 import "server-only";
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/server/db/client";
 import { finPayment } from "@/server/db/schema";
+import { likeContains } from "@/server/shared/search";
 import type { PaymentStatus } from "@/types/payments";
 
 // fin_payment
@@ -26,6 +27,46 @@ export function listPayments(filter: { status?: PaymentStatus; userId?: string }
       ),
     )
     .orderBy(desc(finPayment.createdAt));
+}
+
+export type PaymentSortColumn = "createdAt" | "amount";
+const sortColumns = { createdAt: finPayment.createdAt, amount: finPayment.amount };
+
+// Хайлт: гүйлгээний утга (MU-XXXXXX), захиалагчийн нэр, утас, тайлбар.
+function searchWhere(search?: string) {
+  if (!search) return undefined;
+  const pattern = likeContains(search);
+  return or(
+    ilike(finPayment.code, pattern),
+    ilike(finPayment.customerName, pattern),
+    ilike(finPayment.customerPhone, pattern),
+    ilike(finPayment.summary, pattern),
+  );
+}
+
+// Админы хүснэгтийн нэг хуудас + нийт тоо.
+export async function listPaymentsPage(
+  filter: { status?: PaymentStatus; search?: string; sort: { column: PaymentSortColumn; desc: boolean }; limit: number; offset: number },
+  db: DbExecutor = getDb(),
+): Promise<{ rows: PaymentRow[]; total: number }> {
+  const where = and(filter.status ? eq(finPayment.status, filter.status) : undefined, searchWhere(filter.search));
+  const column = sortColumns[filter.sort.column];
+  const [rows, total] = await Promise.all([
+    db
+      .select()
+      .from(finPayment)
+      .where(where)
+      .orderBy(filter.sort.desc ? desc(column) : asc(column), desc(finPayment.createdAt))
+      .limit(filter.limit)
+      .offset(filter.offset),
+    db.$count(finPayment, where),
+  ]);
+  return { rows, total };
+}
+
+// Статус бүрийн тоо (табын тоо) — хайлттай бол хайлтын үр дүнгээс.
+export function countPaymentsPerStatus(search?: string, db: DbExecutor = getDb()): Promise<Array<{ status: PaymentStatus; count: number }>> {
+  return db.select({ status: finPayment.status, count: count() }).from(finPayment).where(searchWhere(search)).groupBy(finPayment.status);
 }
 
 export function listPaymentsByOrderIds(ids: number[], db: DbExecutor = getDb()): Promise<PaymentRow[]> {

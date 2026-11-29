@@ -1,9 +1,11 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import { getDb, type DbExecutor } from "@/server/db/client";
 import { enumCategoryType, mdCategory, mdProduct } from "@/server/db/schema";
+import { likeContains } from "@/server/shared/search";
 import type { ProductType } from "@/types/catalog";
 
 // md_product
@@ -37,6 +39,44 @@ export function listProducts(filter: { type?: ProductType } = {}, db: DbExecutor
     .from(mdProduct)
     .where(and(visible, filter.type ? inArray(mdProduct.categoryId, categoryIdsOfType(filter.type, db)) : undefined))
     .orderBy(desc(mdProduct.createdAt), asc(mdProduct.id));
+}
+
+export type ProductSortColumn = "name" | "price" | "stock" | "createdAt";
+const sortColumns = { name: mdProduct.name, price: mdProduct.price, stock: mdProduct.stock, createdAt: mdProduct.createdAt };
+
+// Ангилал эсвэл эцэг ангиллын нэр нь хайлттай таарах ангиллын id-ууд (subquery).
+function categoryIdsMatching(pattern: string, db: DbExecutor) {
+  const parent = alias(mdCategory, "parent");
+  return db
+    .select({ id: mdCategory.id })
+    .from(mdCategory)
+    .leftJoin(parent, eq(parent.id, mdCategory.parentId))
+    .where(or(ilike(mdCategory.name, pattern), ilike(parent.name, pattern)));
+}
+
+// Админы хүснэгтийн нэг хуудас + нийт тоо. Хайлт: барааны нэр эсвэл ангиллын нэр.
+export async function listProductsPage(
+  filter: { type?: ProductType; search?: string; sort: { column: ProductSortColumn; desc: boolean }; limit: number; offset: number },
+  db: DbExecutor = getDb(),
+): Promise<{ rows: Product[]; total: number }> {
+  const pattern = filter.search ? likeContains(filter.search) : undefined;
+  const where = and(
+    visible,
+    filter.type ? inArray(mdProduct.categoryId, categoryIdsOfType(filter.type, db)) : undefined,
+    pattern ? or(ilike(mdProduct.name, pattern), inArray(mdProduct.categoryId, categoryIdsMatching(pattern, db))) : undefined,
+  );
+  const column = sortColumns[filter.sort.column];
+  const [rows, total] = await Promise.all([
+    db
+      .select()
+      .from(mdProduct)
+      .where(where)
+      .orderBy(filter.sort.desc ? desc(column) : asc(column), asc(mdProduct.id))
+      .limit(filter.limit)
+      .offset(filter.offset),
+    db.$count(mdProduct, where),
+  ]);
+  return { rows, total };
 }
 
 export async function findProduct(id: string, db: DbExecutor = getDb()): Promise<Product | null> {
