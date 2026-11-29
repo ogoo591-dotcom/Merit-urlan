@@ -10,6 +10,10 @@ export const orderStatuses = [
 
 export type OrderStatus = (typeof orderStatuses)[number]["key"];
 
+// Админы захиалгын хүснэгтийн эрэмбэлэх баганууд.
+export const adminOrderSorts = ["createdAt", "total"] as const;
+export type AdminOrderSort = (typeof adminOrderSorts)[number];
+
 export const orderStatusLabel = (status: OrderStatus) => orderStatuses.find((item) => item.key === status)?.label ?? status;
 
 export const orderStatusTone: Record<OrderStatus, string> = {

@@ -1,11 +1,12 @@
 import "server-only";
 
+import { tableOffset, type Paged, type TableQuery } from "@/lib/table-query";
 import * as paymentRepo from "@/server/repository/finance/payment";
 import * as orderRepo from "@/server/repository/order/order";
 import * as orderItemRepo from "@/server/repository/order/order-item";
 import * as statusHistoryRepo from "@/server/repository/order/order-status-history";
 import { fromUbDate } from "@/server/shared/date";
-import type { Order, OrderStatus } from "@/types/orders";
+import type { AdminOrderSort, Order, OrderStatus } from "@/types/orders";
 
 // Захиалга унших. md_order + мөр, статусын түүх, төлбөрийг (fin_payment) Order хэлбэр рүү угсарна.
 
@@ -57,6 +58,19 @@ export async function getOrdersByUser(userId: string): Promise<Order[]> {
 
 export async function getAllOrders(status?: OrderStatus): Promise<Order[]> {
   return toOrders(await orderRepo.listOrders({ status }));
+}
+
+// Админы хүснэгт: нэг хуудас + статус бүрийн тоо (табууд).
+export async function getAdminOrders(
+  status: OrderStatus | undefined,
+  query: TableQuery<AdminOrderSort>,
+): Promise<Paged<Order> & { counts: Partial<Record<OrderStatus, number>> }> {
+  const search = query.q || undefined;
+  const [{ rows, total }, counts] = await Promise.all([
+    orderRepo.listOrdersPage({ status, search, sort: { column: query.sort.id, desc: query.sort.desc }, limit: query.size, offset: tableOffset(query) }),
+    orderRepo.countOrdersByStatus(search),
+  ]);
+  return { rows: await toOrders(rows), total, counts: Object.fromEntries(counts.map((item) => [item.status, item.count])) };
 }
 
 export async function getOrder(id: number): Promise<Order | null> {

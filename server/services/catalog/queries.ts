@@ -1,5 +1,6 @@
 import "server-only";
 
+import { tableOffset, type Paged, type TableQuery } from "@/lib/table-query";
 import * as brandRepo from "@/server/repository/catalog/brand";
 import * as categoryRepo from "@/server/repository/catalog/category";
 import * as productRepo from "@/server/repository/catalog/product";
@@ -8,6 +9,7 @@ import * as productImageRepo from "@/server/repository/catalog/product-image";
 import { publicImageUrl } from "@/server/storage/images";
 import {
   productColors,
+  type AdminProductSort,
   type Availability,
   type Catalog,
   type CatalogFilters,
@@ -113,6 +115,29 @@ export async function getProducts({
       (!query || matches(item, query)),
   );
   return sortItems(items, sort);
+}
+
+// Админы хүснэгт: нэг хуудас DB дээр шүүж, эрэмбэлж, хуудаслана.
+export async function getAdminProducts(type: ProductType, query: TableQuery<AdminProductSort>): Promise<Paged<StoreProduct>> {
+  const { rows, total } = await productRepo.listProductsPage({
+    type,
+    search: query.q || undefined,
+    sort: { column: query.sort.id, desc: query.sort.desc },
+    limit: query.size,
+    offset: tableOffset(query),
+  });
+  return { rows: await toStoreProducts(rows), total };
+}
+
+// Барааны формын санал болгох жагсаалт (ангилал, дэд ангилал, брэнд).
+export async function getProductFormOptions() {
+  const [categories, brands] = await Promise.all([categoryRepo.listCategories(), brandRepo.listBrands()]);
+  const names = (list: typeof categories) => [...new Set(list.map((category) => category.name))];
+  return {
+    categories: names(categories.filter((category) => !category.parentId)),
+    subcategories: names(categories.filter((category) => category.parentId)),
+    brands: brands.map((brand) => brand.name),
+  };
 }
 
 function sortItems(items: StoreProduct[], sort: ProductSort) {

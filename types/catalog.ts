@@ -49,6 +49,10 @@ export type StoreProduct = {
 
 export type ProductSort = "default" | "price_asc" | "price_desc" | "name";
 
+// Админы барааны хүснэгтийн эрэмбэлэх баганууд (URL ?sort=price.desc).
+export const adminProductSorts = ["createdAt", "name", "price", "stock"] as const;
+export type AdminProductSort = (typeof adminProductSorts)[number];
+
 export type CatalogFilters = {
   type: ProductType;
   category?: string;
