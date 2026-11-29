@@ -28,15 +28,21 @@ server/              BACKEND бүхэлдээ (файл бүр "server-only"; ac
                        Олон сэдэв хамарсан query → report/. Бизнесийн шийдвэр гаргахгүй; функц бүр tx-ийг заавал биш авна.
   db/                client.ts (getDb, Tx), columns.ts (нийтлэг багана)
     schema/            Drizzle хүснэгт сэдвээр: user, catalog, course, pattern, order, finance, access, notification
-                       (index.ts нэгтгэнэ). Prefix: md_ үндсэн, fin_ санхүү, rl_ олон-олон холбоо.
+                       (index.ts нэгтгэнэ). Prefix: md_ үндсэн, fin_ санхүү, rl_ олон-олон холбоо,
+                       enum_ кодтой холбоотой төрөл (id, code, name; код code-оор заана — enum_category_type).
   payment-provider/  mock | qpay (QPay v2 invoice хэлбэртэй)
-  storage/           Supabase Storage: images.ts (media bucket, public), pattern-files.ts (private bucket). Видео → Bunny Stream
+  storage/           Supabase Storage: client.ts, images.ts (media bucket, public), pattern-files.ts (private bucket). Видео → Bunny Stream
+                       Бүтэц: media/products/{productId}/{uuid}.webp, media/courses/{id}/cover|gallery/…, media/patterns/{id}/cover/…,
+                       private/patterns/{id}/{uuid}.pdf. DB-д bucket доторх зам, уншихдаа publicImageUrl → URL ("/…" = public/ хуучин зураг).
+                       Upload: browser багасгаж (webp, 1600px) signed URL руу шууд — сервераар дамжихгүй. Хассан зургийг захиалгад
+                       ашиглагдаагүй бол устгана; soft delete хийсэн барааны зураг үлдэнэ.
   mock/              .mock-db/db.json сан — DB руу шилжсэний дараа устгана
   auth.ts, admin-access.ts, env.ts, listing.ts
 types/<модуль>.ts    client + server-ийн дундын төрөл, label, жижиг pure функц. server/-ээс юу ч import хийхгүй.
 features/<хэсэг>/    FRONTEND: components/*.tsx + хэсгийн туслах .ts (home, about, catalog, courses, patterns,
                      cart, checkout, saved, account, notifications, feedback, auth, admin)
-components/          дундын UI: ui/ (суурь элемент, shadcn энд), common/, layout/ (header, footer, drawer), providers/
+components/          дундын UI: ui/ (ЗӨВХӨН shadcn — npx shadcn add-аар нэмж, өнгө/хэмжээг сайтад тааруулна), common/ (өөрсдийн дундын
+                     компонент, ui/-г ашиглана: form-submit-button, confirm-dialog), layout/ (header, footer, drawer), providers/
 hooks/               дундын client hook
 lib/                 client + server дундын туслахууд: format, redirect, site-config, navigation, content/, progress, local-store
 db/migrations/       drizzle-kit-ийн гаралт (db:generate → db:migrate). Storage bucket-ийн SQL ч энд (custom migration)

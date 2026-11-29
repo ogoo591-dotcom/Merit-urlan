@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { approvePaymentAction, rejectPaymentAction } from "@/server/services/payments/admin-actions";
-import { ConfirmButton } from "@/components/ui/confirm-button";
+import { ConfirmButton } from "@/components/common/confirm-button";
 import { PageHeader, StatusPill } from "@/features/admin/components/ui";
 import { requireAdmin } from "@/server/auth";
 import { getPayments } from "@/server/services/payments/queries";

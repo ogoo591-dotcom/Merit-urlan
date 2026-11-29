@@ -50,7 +50,7 @@ export async function saveCourseAction(_state: FormState, formData: FormData): P
     const invalid = lessons.findIndex((lesson) => !lesson.title || !isVideoUrl(lesson.videoUrl));
     if (invalid !== -1) return `${invalid + 1}-р хичээлийн нэр, видео линкийг (https://...) зөв оруулна уу.`;
 
-    const [uploadedCover] = await uploadImages([formData.get("cover") ?? ""], "courses");
+    const [uploadedCover] = await uploadImages([formData.get("cover") ?? ""]);
     const coverImage = uploadedCover ?? text(formData, "currentCover", 500);
     if (!coverImage) return "Нүүр зураг оруулна уу.";
 

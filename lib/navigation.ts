@@ -1,6 +1,6 @@
 // Header-ийн хоёрдугаар мөр болон "☰ Бүгд" drawer-ийн цэс, мөн бараа/материалын ангиллын бүтэц.
 // Ангилал нэмэх, засах бол зөвхөн энд өөрчилнө. Mock өгөгдөлд ангилал/дэд ангиллыг монгол нэрээр (label) хадгалдаг,
-// URL-д slug ашиглана (/products?category=suljmel&sub=togloom).
+// URL-д slug ашиглана (/handmade?category=suljmel&sub=togloom).
 import {
   Award,
   BookOpen,
@@ -54,7 +54,7 @@ export const yarnGroups: Array<CatalogSubGroup & { origin: "Хятад" | "Ту�
 ];
 
 export const catalogCategories: Record<ProductType, CatalogCategory[]> = {
-  product: [
+  HANDMADE: [
     {
       slug: "suljmel",
       label: "Сүлжмэл бүтээгдэхүүн",
@@ -75,7 +75,7 @@ export const catalogCategories: Record<ProductType, CatalogCategory[]> = {
       ],
     },
   ],
-  material: [
+  MATERIAL: [
     { slug: "utas", label: "Нэхмэлийн утас", groups: yarnGroups },
     {
       slug: "tuslah",
@@ -98,7 +98,7 @@ export const catalogCategories: Record<ProductType, CatalogCategory[]> = {
   ],
 };
 
-const catalogBase: Record<ProductType, string> = { product: "/products", material: "/materials" };
+const catalogBase: Record<ProductType, string> = { HANDMADE: "/handmade", MATERIAL: "/materials" };
 const subsOf = (category: CatalogCategory) => category.groups.flatMap((group) => group.subs);
 const matchesParam = (item: { slug: string; label: string }, value: string) => item.slug === value || item.label === value;
 
@@ -185,8 +185,8 @@ function catalogCard(type: ProductType, slug: string, label: string, icon: Lucid
 
 // Нэхмэлийн утас: drawer-т гарал үүслээр (Турк / Хятад) — материалын хуудасны "Улс" шүүлтүүр рүү.
 function yarnCard(): NavCard {
-  const category = catalogCategories.material.find((item) => item.slug === "utas")!;
-  const href = catalogHref("material", category.label);
+  const category = catalogCategories.MATERIAL.find((item) => item.slug === "utas")!;
+  const href = catalogHref("MATERIAL", category.label);
   const origins = [...yarnGroups].sort((a, b) => (a.origin === "Турк" ? -1 : b.origin === "Турк" ? 1 : 0));
   return {
     label: category.label,
@@ -215,14 +215,14 @@ export const navSections: NavSection[] = [
   {
     id: "products",
     label: "Бүтээгдэхүүн",
-    href: "/products",
+    href: "/handmade",
     icon: Gift,
     description: "Гараар урласан бэлэн бүтээгдэхүүн",
     layout: "cards",
     cards: [
-      catalogCard("product", "suljmel", "Сүлжмэл бүтээгдэхүүн", Rabbit),
-      catalogCard("product", "belgiin-bagts", "Бэлгийн багц", Gift),
-      catalogCard("product", "zuu-oroosen", "Зүү ороосон бүтээл", Sparkles),
+      catalogCard("HANDMADE", "suljmel", "Сүлжмэл бүтээгдэхүүн", Rabbit),
+      catalogCard("HANDMADE", "belgiin-bagts", "Бэлгийн багц", Gift),
+      catalogCard("HANDMADE", "zuu-oroosen", "Зүү ороосон бүтээл", Sparkles),
       { label: "Захиалгаар хийлгэх", icon: MessageCircle, action: "messenger" },
     ],
   },
@@ -235,7 +235,7 @@ export const navSections: NavSection[] = [
     layout: "cards",
     cards: [
       yarnCard(),
-      catalogCard("material", "tuslah", "Туслах материал", Scissors, 2),
+      catalogCard("MATERIAL", "tuslah", "Туслах материал", Scissors, 2),
     ],
   },
   {

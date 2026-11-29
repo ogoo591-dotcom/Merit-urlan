@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { changeOrderStatus, changeReadyDate } from "@/server/services/orders/admin-actions";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { SubmitButton } from "@/components/common/submit-button";
 import { PageHeader, StatusPill, cardClass, inputClass, primaryButton } from "@/features/admin/components/ui";
 import { requireAdmin } from "@/server/auth";
 import { getOrder } from "@/server/services/orders/queries";

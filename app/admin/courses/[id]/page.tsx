@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { deleteCourseAction } from "@/server/services/courses/admin-actions";
-import { ConfirmButton } from "@/components/ui/confirm-button";
+import { ConfirmButton } from "@/components/common/confirm-button";
 import { CourseForm } from "@/features/admin/components/course-form";
 import { PageHeader } from "@/features/admin/components/ui";
 import { requireAdmin } from "@/server/auth";

@@ -15,13 +15,22 @@ import {
 import { timestamps, visibility } from "../columns";
 import type { Availability, ColorKey, Origin, ProductType } from "../../../types/catalog";
 
-// parent_id байвал дэд ангилал. Бараа хамгийн нарийн түвшний ангиллыг заана.
+// Ангиллын төрөл (HANDMADE | MATERIAL = апп-ын ProductType). /handmade ба /materials route-тэй холбоотой тул шинээр нэмбэл код өөрчлөгдөнө.
+export const enumCategoryType = pgTable("enum_category_type", {
+  id: uuid().primaryKey().defaultRandom(),
+  code: text().$type<ProductType>().notNull().unique(),
+  name: text().notNull(),
+}).enableRLS();
+
+// parent_id байвал дэд ангилал (эцэгтэйгээ ижил төрөлтэй байхыг service шалгана). Бараа хамгийн нарийн түвшний ангиллыг заана.
 export const mdCategory = pgTable(
   "md_category",
   {
     id: uuid().primaryKey().defaultRandom(),
     parentId: uuid().references((): AnyPgColumn => mdCategory.id, { onDelete: "restrict" }),
-    type: text().$type<ProductType>().notNull(),
+    typeId: uuid()
+      .notNull()
+      .references(() => enumCategoryType.id, { onDelete: "restrict" }),
     slug: text().notNull(),
     name: text().notNull(),
     position: integer().notNull().default(0),
@@ -29,7 +38,7 @@ export const mdCategory = pgTable(
     ...timestamps,
   },
   (t) => [
-    unique("md_category_type_parent_id_slug_unique").on(t.type, t.parentId, t.slug).nullsNotDistinct(),
+    unique("md_category_type_id_parent_id_slug_unique").on(t.typeId, t.parentId, t.slug).nullsNotDistinct(),
     index().on(t.parentId),
   ],
 ).enableRLS();
@@ -50,12 +59,11 @@ export const mdColor = pgTable("md_color", {
   ...timestamps,
 }).enableRLS();
 
-// Бараа ба материал (type-аар ялгана). id нь URL-ийн slug.
+// Бараа ба материал (төрлийг ангиллаас нь мэднэ). id нь URL-ийн slug. origin зөвхөн материалд (service шалгана).
 export const mdProduct = pgTable(
   "md_product",
   {
     id: text().primaryKey(),
-    type: text().$type<ProductType>().notNull(),
     categoryId: uuid()
       .notNull()
       .references(() => mdCategory.id, { onDelete: "restrict" }),
@@ -74,7 +82,10 @@ export const mdProduct = pgTable(
     check("md_product_price_check", sql`price >= 0`),
     // Зэрэг захиалахад сүүлийн ширхэгийг давхар зарахаас DB өөрөө хамгаална.
     check("md_product_stock_check", sql`stock >= 0`),
-    index().on(t.type, t.categoryId),
+    check("md_product_availability_check", sql`availability in ('ready', 'made_to_order')`),
+    check("md_product_lead_days_check", sql`(availability = 'made_to_order') = (lead_days is not null)`),
+    check("md_product_origin_check", sql`origin in ('Хятад', 'Турк')`),
+    index().on(t.categoryId),
     index().on(t.brandId),
   ],
 ).enableRLS();

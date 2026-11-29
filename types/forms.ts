@@ -1,2 +1,2 @@
 // Админы маягтын (useActionState) буцаах төлөв.
-export type FormState = { error?: string };
+export type FormState = { error?: string; ok?: boolean };

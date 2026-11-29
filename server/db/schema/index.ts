@@ -1,4 +1,4 @@
-// Drizzle-ийн бүх хүснэгт. Prefix: md_ үндсэн өгөгдөл, fin_ санхүү, rl_ олон-олон холбоо.
+// Drizzle-ийн бүх хүснэгт. Prefix: md_ үндсэн өгөгдөл, fin_ санхүү, rl_ олон-олон холбоо, enum_ кодтой холбоотой төрөл.
 export * from "./user";
 export * from "./catalog";
 export * from "./course";

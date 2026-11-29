@@ -19,6 +19,7 @@ async function main() {
   const galleryImages = (await import("@/lib/content/gallery-images.json")).default;
   const color = await import("@/server/repository/catalog/color");
   const brand = await import("@/server/repository/catalog/brand");
+  const categoryType = await import("@/server/repository/catalog/category-type");
   const category = await import("@/server/repository/catalog/category");
   const product = await import("@/server/repository/catalog/product");
   const productImage = await import("@/server/repository/catalog/product-image");
@@ -57,14 +58,21 @@ async function main() {
     const brandIds = new Map((await brand.insertBrands(brandNames.map((name) => ({ name })), tx)).map((row) => [row.name, row.id]));
 
     // Ангилал: "<type>|<нэр>" ба "<type>|<нэр>|<дэд нэр>" → id
+    const types = await categoryType.insertCategoryTypes(
+      [
+        { code: "HANDMADE", name: "Бүтээгдэхүүн" },
+        { code: "MATERIAL", name: "Материал" },
+      ],
+      tx,
+    );
     const categoryIds = new Map<string, string>();
-    for (const type of ["product", "material"] as const) {
+    for (const { id: typeId, code: type } of types) {
       for (const [position, top] of catalogCategories[type].entries()) {
-        const [parent] = await category.insertCategories([{ type, slug: top.slug, name: top.label, position }], tx);
+        const [parent] = await category.insertCategories([{ typeId, slug: top.slug, name: top.label, position }], tx);
         categoryIds.set(`${type}|${top.label}`, parent.id);
         const subs = top.groups.flatMap((group) => group.subs);
         const children = await category.insertCategories(
-          subs.map((sub, index) => ({ type, parentId: parent.id, slug: sub.slug, name: sub.label, position: index })),
+          subs.map((sub, index) => ({ typeId, parentId: parent.id, slug: sub.slug, name: sub.label, position: index })),
           tx,
         );
         for (const child of children) categoryIds.set(`${type}|${top.label}|${child.name}`, child.id);
@@ -78,7 +86,6 @@ async function main() {
         if (!categoryId) throw new Error(`Ангилал олдсонгүй: ${key} (${item.id})`);
         return {
           id: item.id,
-          type: item.type,
           categoryId,
           brandId: item.brand ? brandIds.get(item.brand) : null,
           name: item.name,

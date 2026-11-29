@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { deletePatternAction } from "@/server/services/patterns/admin-actions";
-import { ConfirmButton } from "@/components/ui/confirm-button";
+import { ConfirmButton } from "@/components/common/confirm-button";
 import { PatternForm } from "@/features/admin/components/pattern-form";
 import { PageHeader } from "@/features/admin/components/ui";
 import { requireAdmin } from "@/server/auth";
@@ -13,7 +13,7 @@ export default async function EditPatternPage({ params }: { params: Promise<{ id
   await requireAdmin();
   const pattern = await getPatternForAdmin((await params).id);
   if (!pattern) notFound();
-  const materials = (await getProducts({ type: "material" })).map(({ id, name }) => ({ id, name }));
+  const materials = (await getProducts({ type: "MATERIAL" })).map(({ id, name }) => ({ id, name }));
 
   return (
     <div>

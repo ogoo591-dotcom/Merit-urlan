@@ -6,7 +6,7 @@ import { useActionState } from "react";
 
 import { savePatternAction } from "@/server/services/patterns/admin-actions";
 import type { FormState } from "@/types/forms";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { SubmitButton } from "@/components/common/submit-button";
 import { Notice, cardClass, hintClass, inputClass, labelClass, primaryButton } from "@/features/admin/components/ui";
 import type { Pattern } from "@/types/patterns";
 

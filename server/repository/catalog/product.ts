@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/server/db/client";
-import { mdProduct } from "@/server/db/schema";
+import { enumCategoryType, mdCategory, mdProduct } from "@/server/db/schema";
 import type { ProductType } from "@/types/catalog";
 
 // md_product
@@ -21,12 +21,21 @@ export function countProducts(db: DbExecutor = getDb()): Promise<number> {
   return db.$count(mdProduct);
 }
 
+// Төрөл ангиллаас ирдэг тул тухайн төрлийн ангиллын id-ууд (subquery).
+function categoryIdsOfType(type: ProductType, db: DbExecutor) {
+  return db
+    .select({ id: mdCategory.id })
+    .from(mdCategory)
+    .innerJoin(enumCategoryType, eq(enumCategoryType.id, mdCategory.typeId))
+    .where(eq(enumCategoryType.code, type));
+}
+
 // Шинэ нь эхэндээ (mock-ийн unshift дараалалтай ижил).
 export function listProducts(filter: { type?: ProductType } = {}, db: DbExecutor = getDb()): Promise<Product[]> {
   return db
     .select()
     .from(mdProduct)
-    .where(and(visible, filter.type ? eq(mdProduct.type, filter.type) : undefined))
+    .where(and(visible, filter.type ? inArray(mdProduct.categoryId, categoryIdsOfType(filter.type, db)) : undefined))
     .orderBy(desc(mdProduct.createdAt), asc(mdProduct.id));
 }
 

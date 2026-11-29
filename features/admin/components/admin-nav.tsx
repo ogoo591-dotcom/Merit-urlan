@@ -8,7 +8,7 @@ const links = [
   { href: "/admin", label: "Хянах самбар", icon: LayoutDashboard },
   { href: "/admin/payments", label: "Төлбөр", icon: Banknote },
   { href: "/admin/orders", label: "Захиалгууд", icon: ShoppingBag },
-  { href: "/admin/products", label: "Бүтээгдэхүүн / Материал", icon: Package },
+  { href: "/admin/products", label: "Бүтээгдэхүүн", icon: Package },
   { href: "/admin/courses", label: "Сургалт", icon: GraduationCap },
   { href: "/admin/patterns", label: "Схем", icon: BookOpen },
   { href: "/admin/notifications", label: "Мэдэгдэл", icon: Bell },

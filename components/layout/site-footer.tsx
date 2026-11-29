@@ -8,7 +8,7 @@ const quickLinks = [
   { href: "/#about", label: "Бидний тухай" },
   { href: "/#services", label: "Бүтээгдэхүүн / Үйлчилгээ" },
   { href: "/#gallery", label: "Зургийн цомог" },
-  { href: "/products", label: "Дэлгүүр" },
+  { href: "/handmade", label: "Дэлгүүр" },
   { href: "/#faq", label: "Түгээмэл асуулт" },
 ] as const;
 

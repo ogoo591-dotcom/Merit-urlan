@@ -5,6 +5,7 @@ import * as categoryRepo from "@/server/repository/catalog/category";
 import * as productRepo from "@/server/repository/catalog/product";
 import * as productColorRepo from "@/server/repository/catalog/product-color";
 import * as productImageRepo from "@/server/repository/catalog/product-image";
+import { publicImageUrl } from "@/server/storage/images";
 import {
   productColors,
   type Availability,
@@ -47,7 +48,7 @@ async function toStoreProducts(
   const imagesOf = group(
     images,
     (image) => image.productId,
-    (image) => image.path,
+    (image) => publicImageUrl(image.path),
   );
   const colorsOf = group(
     colors,
@@ -57,7 +58,8 @@ async function toStoreProducts(
 
   return rows.map((row) => {
     const own = categoryById.get(row.categoryId);
-    const parent = own?.parentId ? categoryById.get(own.parentId) : undefined;
+    if (!own) throw new Error(`Барааны ангилал олдсонгүй: ${row.id}`);
+    const parent = own.parentId ? categoryById.get(own.parentId) : undefined;
     const brand = row.brandId ? brandById.get(row.brandId) : undefined;
     const itemColors = (colorsOf.get(row.id) ?? []) as ColorKey[];
     return {
@@ -66,12 +68,12 @@ async function toStoreProducts(
       description: row.description,
       price: row.price,
       images: imagesOf.get(row.id) ?? [],
-      category: (parent ?? own)?.name ?? "",
-      type: row.type,
+      category: (parent ?? own).name,
+      type: own.typeCode,
       stock: row.stock,
       availability: row.availability,
       ...(row.leadDays !== null ? { leadDays: row.leadDays } : {}),
-      ...(parent && own ? { subcategory: own.name } : {}),
+      ...(parent ? { subcategory: own.name } : {}),
       ...(brand ? { brand } : {}),
       ...(itemColors.length ? { colors: itemColors } : {}),
       ...(row.origin ? { origin: row.origin } : {}),

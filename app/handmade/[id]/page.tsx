@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const product = await getProduct((await params).id);
-  if (!product || product.type !== "product") notFound();
+  if (!product || product.type !== "HANDMADE") notFound();
   return (
     <>
       <SiteHeader />

@@ -4,7 +4,7 @@ import { ArrowUpRight, CheckCircle2, Clock, Landmark, MapPin, MessageCircle, Mes
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { sendFeedback, type FeedbackState } from "@/server/services/feedback/actions";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { SubmitButton } from "@/components/common/submit-button";
 import { ADDRESS, BANK, MESSENGER_URL, PHONE } from "@/lib/site-config";
 
 const labelClass = "block text-[12px] font-semibold text-[#2f2420]";

@@ -11,7 +11,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Cat
     <>
       <SiteHeader />
       <main className="min-h-[calc(100svh-var(--header-h,130px))] bg-[#fcf6f0]">
-        <CatalogView type="product" searchParams={await searchParams} />
+        <CatalogView type="HANDMADE" searchParams={await searchParams} />
       </main>
       <SiteFooter />
     </>
