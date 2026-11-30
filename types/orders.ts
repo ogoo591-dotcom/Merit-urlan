@@ -32,6 +32,9 @@ export type OrderLine = {
   quantity: number;
   madeToOrder: boolean;
   leadDays?: number;
+  // Өнгөтэй материал: хувилбар ба өнгөний нэр («Ногоон #55»).
+  variantId?: string;
+  colorName?: string;
 };
 
 export type Order = {
@@ -51,7 +54,9 @@ export type Order = {
   readyBy?: string;
 };
 
-export type CartInput = Array<{ id: string; quantity: number }>;
+export type CartInput = Array<{ id: string; variantId?: string; quantity: number }>;
+// Сагсны мөрийн түлхүүр: нэг барааны өөр өнгө тусдаа мөр.
+export const cartLineKey = (id: string, variantId?: string) => (variantId ? `${id}:${variantId}` : id);
 
 export function formatOrderAddress(address: Order["address"]) {
   return [address.district, address.khoroo && `${address.khoroo}-р хороо`, address.detail].filter(Boolean).join(", ");

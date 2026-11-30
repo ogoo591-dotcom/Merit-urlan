@@ -7,14 +7,15 @@ import { materialCategories, type StoreProduct } from "@/types/catalog";
 
 // ---- Материал: туслах функцууд (mock өгөгдлийг товч бичихэд) ----
 
+// colors нь зөвхөн утасны түр зургийг (/materials/yarn-<өнгө>.svg) сонгоход.
 type MaterialSeed = Omit<StoreProduct, "type" | "category" | "availability" | "description" | "images"> &
-  Partial<Pick<StoreProduct, "availability" | "description" | "images">>;
+  Partial<Pick<StoreProduct, "availability" | "description" | "images">> & { colors?: string[] };
 
-const material = (category: (typeof materialCategories)[number], image: string) => (item: MaterialSeed): StoreProduct => ({
+const material = (category: (typeof materialCategories)[number], image: string) => ({ colors, ...item }: MaterialSeed): StoreProduct => ({
   type: "MATERIAL",
-  availability: "ready",
+  availability: "READY",
   description: `${item.name}. ${item.brand ? `${item.brand} брэнд, ` : ""}${item.origin ?? ""} үйлдвэрлэл.`,
-  images: [item.colors?.[0] && image === "yarn" ? `/materials/yarn-${item.colors[0]}.svg` : `/materials/${image}.svg`],
+  images: [colors?.[0] && image === "yarn" ? `/materials/yarn-${colors[0]}.svg` : `/materials/${image}.svg`],
   ...item,
   category,
 });
@@ -77,7 +78,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Тоглоом",
     type: "HANDMADE",
     stock: 1,
-    availability: "ready",
+    availability: "READY",
   },
   {
     id: "little-bunny-sarnai",
@@ -89,7 +90,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Тоглоом",
     type: "HANDMADE",
     stock: 3,
-    availability: "made_to_order",
+    availability: "MADE_TO_ORDER",
     leadDays: 7,
   },
   {
@@ -102,7 +103,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Тоглоом",
     type: "HANDMADE",
     stock: 2,
-    availability: "ready",
+    availability: "READY",
   },
   {
     id: "ukher",
@@ -114,7 +115,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Тоглоом",
     type: "HANDMADE",
     stock: 0,
-    availability: "ready",
+    availability: "READY",
   },
   {
     id: "piggy-cow",
@@ -126,7 +127,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Тоглоом",
     type: "HANDMADE",
     stock: 4,
-    availability: "made_to_order",
+    availability: "MADE_TO_ORDER",
     leadDays: 10,
   },
   {
@@ -138,7 +139,7 @@ export const mockProducts: StoreProduct[] = [
     category: "Бэлгийн багц",
     type: "HANDMADE",
     stock: 5,
-    availability: "made_to_order",
+    availability: "MADE_TO_ORDER",
     leadDays: 7,
   },
   {
@@ -151,7 +152,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Хавтага",
     type: "HANDMADE",
     stock: 2,
-    availability: "ready",
+    availability: "READY",
   },
   {
     id: "khavtaga-mori",
@@ -163,7 +164,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Хавтага",
     type: "HANDMADE",
     stock: 1,
-    availability: "ready",
+    availability: "READY",
   },
   // Зураг түр placeholder — жинхэнэ зургаар (Cloudinary) солино.
   {
@@ -176,7 +177,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Даалин",
     type: "HANDMADE",
     stock: 2,
-    availability: "ready",
+    availability: "READY",
   },
   {
     id: "daalin-zakhialga",
@@ -188,7 +189,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Даалин",
     type: "HANDMADE",
     stock: 0,
-    availability: "made_to_order",
+    availability: "MADE_TO_ORDER",
     leadDays: 10,
   },
   {
@@ -201,7 +202,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Бүс",
     type: "HANDMADE",
     stock: 0,
-    availability: "made_to_order",
+    availability: "MADE_TO_ORDER",
     leadDays: 14,
   },
   {
@@ -214,7 +215,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Бусад",
     type: "HANDMADE",
     stock: 3,
-    availability: "ready",
+    availability: "READY",
   },
 
   {
@@ -227,8 +228,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Синель утас",
     type: "MATERIAL",
     stock: 2,
-    availability: "ready",
-    colors: ["black"],
+    availability: "READY",
     origin: "Турк",
   },
   {
@@ -241,8 +241,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Синель утас",
     type: "MATERIAL",
     stock: 6,
-    availability: "ready",
-    colors: ["red"],
+    availability: "READY",
     origin: "Турк",
   },
   {
@@ -255,8 +254,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Синель утас",
     type: "MATERIAL",
     stock: 0,
-    availability: "ready",
-    colors: ["yellow"],
+    availability: "READY",
     origin: "Турк",
   },
   {
@@ -269,8 +267,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Синель утас",
     type: "MATERIAL",
     stock: 8,
-    availability: "ready",
-    colors: ["green"],
+    availability: "READY",
     origin: "Турк",
   },
   {
@@ -283,8 +280,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Товч",
     type: "MATERIAL",
     stock: 7,
-    availability: "ready",
-    colors: ["brown"],
+    availability: "READY",
     origin: "Хятад",
   },
   {
@@ -297,8 +293,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Товч",
     type: "MATERIAL",
     stock: 7,
-    availability: "ready",
-    colors: ["blue"],
+    availability: "READY",
     origin: "Хятад",
   },
   {
@@ -311,8 +306,7 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Товч",
     type: "MATERIAL",
     stock: 4,
-    availability: "ready",
-    colors: ["pink"],
+    availability: "READY",
     origin: "Хятад",
   },
   {
@@ -325,9 +319,8 @@ export const mockProducts: StoreProduct[] = [
     subcategory: "Товч",
     type: "MATERIAL",
     stock: 10,
-    availability: "made_to_order",
+    availability: "MADE_TO_ORDER",
     leadDays: 14,
-    colors: ["purple"],
     origin: "Хятад",
   },
   ...yarns,

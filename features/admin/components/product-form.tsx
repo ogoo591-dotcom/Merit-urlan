@@ -1,22 +1,24 @@
 "use client";
 
-import { Loader2, X } from "lucide-react";
+import { Loader2, Plus, X } from "lucide-react";
 import Image from "next/image";
 import { useActionState, useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import { prepareProductImagesAction, saveProductAction } from "@/server/services/catalog/admin-actions";
 import { resizeImage, uploadToSignedUrl } from "@/features/admin/image-upload";
 import type { FormState } from "@/types/forms";
-import { DropdownSelect, type DropdownOption } from "@/components/common/dropdown-select";
+import { DropdownSelect, type DropdownOption, type DropdownOptionGroup } from "@/components/common/dropdown-select";
 import { FieldError } from "@/components/common/field-error";
 import { FormSubmitButton } from "@/components/common/form-submit-button";
+import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Notice, dialogFooterClass, hintClass, inputClass, labelClass } from "@/features/admin/components/ui";
 import { useFormValidation } from "@/hooks/use-form-validation";
-import { productColors, productTypeLabels, type CategoryTrees, type ColorKey, type OriginOption, type ProductType, type StoreProduct } from "@/types/catalog";
+import type { BrandOption, CategoryTrees, ColorOption, OriginOption, ProductType, StoreProduct } from "@/types/catalog";
 
 const maxImages = 8;
 type NewImage = { key: string; blob: Blob; preview: string };
+type VariantRow = { key: string; colorId: string; number: string; stock: string };
 
 // ProductDialog дотор ашиглана. Амжилттай хадгалбал onSuccess (dialog хаах).
 // Шинэ зургийг сонгоход browser-т багасгаж, хадгалах үед Storage руу шууд upload хийгээд замыг нь action-д өгнө.
@@ -26,41 +28,64 @@ export function ProductForm({
   categories,
   brands,
   origins,
+  colors,
   onSuccess,
 }: {
   product?: StoreProduct;
   defaultType: ProductType;
   categories: CategoryTrees;
-  brands: string[];
+  brands: BrandOption[];
   origins: OriginOption[];
+  colors: ColorOption[];
   onSuccess: () => void;
 }) {
-  const [type, setType] = useState<ProductType>(product?.type ?? defaultType);
-  // Ангилал → дэд ангилал хамааралтай сонголт (md_category). Засах үед барааны одоогийн ангиллаар эхэлнэ.
-  const [categoryId, setCategoryId] = useState(product?.topCategoryId ?? "");
-  const [subcategoryId, setSubcategoryId] = useState(product && product.categoryId !== product.topCategoryId ? (product.categoryId ?? "") : "");
-  const top = categories[type].find((node) => node.id === categoryId);
-  const sub = top?.children.find((node) => node.id === subcategoryId);
+  // Төрлийг хуудас (шинэ) эсвэл бараа (засах) заана. Ангилал нэг сонголт: дэд ангилалтай бол зөвхөн дэд ангилал сонгогдоно.
+  const type = product?.type ?? defaultType;
+  const tree = categories[type];
+  const selectable = (id?: string) => tree.some((top) => (top.children.length ? top.children.some((sub) => sub.id === id) : top.id === id));
+  const [categoryId, setCategoryId] = useState(selectable(product?.categoryId) ? (product?.categoryId ?? "") : "");
+  const top = tree.find((node) => node.id === categoryId || node.children.some((sub) => sub.id === categoryId));
+  const sub = top?.children.find((node) => node.id === categoryId);
   // Ангиллаас ирэх гарал үүсэл (дэд ангиллынх → эцэг ангиллынх); байвал формд солигдохгүй.
   const inheritedOrigin = sub?.origin ?? top?.origin;
   const hidden = (node: { isActive: boolean }) => (node.isActive ? "" : " (нуусан)");
-  const [availability, setAvailability] = useState(product?.availability ?? "ready");
+  const [availability, setAvailability] = useState(product?.availability ?? "READY");
   const [originId, setOriginId] = useState(product?.originId ?? "");
+  const [brandId, setBrandId] = useState(product?.brandId ?? "");
   const { errors, formProps } = useFormValidation();
-  const typeOptions: DropdownOption[] = (["HANDMADE", "MATERIAL"] as const).map((value) => ({ value, label: productTypeLabels[value] }));
-  const categoryOptions: DropdownOption[] = categories[type].map((node) => ({ value: node.id, label: `${node.name}${hidden(node)}` }));
-  const subOptions: DropdownOption[] = [
-    { value: "", label: top && !top.children.length ? "Дэд ангилалгүй" : "—" },
-    ...(top?.children ?? []).map((node) => ({ value: node.id, label: `${node.name}${node.origin ? ` · ${node.origin.name}` : ""}${hidden(node)}` })),
-  ];
+  const categoryOptions: Array<DropdownOption | DropdownOptionGroup> = tree.map((node) =>
+    node.children.length
+      ? {
+          label: `${node.name}${hidden(node)}`,
+          options: node.children.map((child) => ({
+            value: child.id,
+            label: `${child.name}${child.origin ? ` · ${child.origin.name}` : ""}${hidden(child)}`,
+          })),
+        }
+      : { value: node.id, label: `${node.name}${hidden(node)}` },
+  );
   const availabilityOptions: DropdownOption[] = [
-    { value: "ready", label: "Бэлэн" },
-    { value: "made_to_order", label: "Захиалгаар хийнэ" },
+    { value: "READY", label: "Бэлэн" },
+    { value: "MADE_TO_ORDER", label: "Захиалгаар хийнэ" },
   ];
   const originOptions: DropdownOption[] = [
     { value: "", label: "—" },
     ...origins.map((origin) => ({ value: origin.id, label: `${origin.name}${origin.isActive ? "" : " (нуусан)"}` })),
   ];
+  // Брэндийг /admin/categories-оос нэмнэ (формд бичиж үүсгэхгүй).
+  const brandOptions: DropdownOption[] = [
+    { value: "", label: "—" },
+    ...brands.map((brand) => ({ value: brand.id, label: `${brand.name}${brand.isActive ? "" : " (нуусан)"}` })),
+  ];
+  // Материалын өнгөнүүд: өнгө бүр өөрийн үлдэгдэлтэй. Байвал нийт үлдэгдэл = нийлбэр (засагдахгүй).
+  const [variants, setVariants] = useState<VariantRow[]>(
+    (product?.variants ?? []).map((variant) => ({ key: variant.id, colorId: variant.colorId, number: variant.number ?? "", stock: String(variant.stock) })),
+  );
+  const variantStock = variants.reduce((sum, row) => sum + (Number(row.stock) || 0), 0);
+  const colorLabel = (color: ColorOption) => `${color.name}${color.isActive ? "" : " (нуусан)"}`;
+  const unusedColor = colors.find((color) => !variants.some((row) => row.colorId === color.id));
+  const updateVariant = (key: string, patch: Partial<VariantRow>) =>
+    setVariants((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   const [images, setImages] = useState(product?.images ?? []);
   const [added, setAdded] = useState<NewImage[]>([]);
   const [processing, setProcessing] = useState(false);
@@ -124,6 +149,7 @@ export function ProductForm({
   return (
     <form action={action} {...formProps} className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
       {product ? <input type="hidden" name="originalId" value={product.id} /> : null}
+      <input type="hidden" name="type" value={type} />
 
       {state.error ? (
         <div className="lg:col-span-2">
@@ -142,31 +168,13 @@ export function ProductForm({
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className={labelClass}>
-            <span id="product-type-label">Төрөл</span>
-            <DropdownSelect
-              name="type"
-              value={type}
-              onChange={(value) => {
-                setType(value as ProductType);
-                setCategoryId("");
-                setSubcategoryId("");
-              }}
-              options={typeOptions}
-              aria-labelledby="product-type-label"
-              className={inputClass}
-            />
-          </div>
-          <div className={labelClass}>
             <span id="product-category-label">Ангилал</span>
             <DropdownSelect
               name="categoryId"
               required
               invalid={!!errors.categoryId}
               value={categoryId}
-              onChange={(value) => {
-                setCategoryId(value);
-                setSubcategoryId("");
-              }}
+              onChange={setCategoryId}
               options={categoryOptions}
               aria-labelledby="product-category-label"
               className={inputClass}
@@ -174,26 +182,16 @@ export function ProductForm({
             <FieldError message={errors.categoryId} />
           </div>
           <div className={labelClass}>
-            <span id="product-sub-label">Дэд ангилал</span>
+            <span id="product-brand-label">Брэнд</span>
             <DropdownSelect
-              name="subcategoryId"
-              value={subcategoryId}
-              onChange={setSubcategoryId}
-              options={subOptions}
-              disabled={!top?.children.length}
-              aria-labelledby="product-sub-label"
+              name="brandId"
+              value={brandId}
+              onChange={setBrandId}
+              options={brandOptions}
+              aria-labelledby="product-brand-label"
               className={inputClass}
             />
           </div>
-          <label className={labelClass}>
-            Брэнд
-            <input name="brand" list="product-brands" defaultValue={product?.brand} className={inputClass} />
-            <datalist id="product-brands">
-              {brands.map((value) => (
-                <option key={value} value={value} />
-              ))}
-            </datalist>
-          </label>
           <label className={labelClass}>
             Үнэ (₮)
             <input name="price" type="number" min={0} step={100} required defaultValue={product?.price} aria-invalid={!!errors.price} className={inputClass} />
@@ -201,7 +199,11 @@ export function ProductForm({
           </label>
           <label className={labelClass}>
             Үлдэгдэл
-            <input name="stock" type="number" min={0} step={1} required defaultValue={product?.stock ?? 0} aria-invalid={!!errors.stock} className={inputClass} />
+            {variants.length ? (
+              <input key="stock-sum" value={variantStock} readOnly disabled aria-label="Нийт үлдэгдэл (өнгөнүүдийн нийлбэр)" className={inputClass} />
+            ) : (
+              <input key="stock" name="stock" type="number" min={0} step={1} required defaultValue={product?.stock ?? 0} aria-invalid={!!errors.stock} className={inputClass} />
+            )}
             <FieldError message={errors.stock} />
           </label>
           <div className={labelClass}>
@@ -215,7 +217,7 @@ export function ProductForm({
               className={inputClass}
             />
           </div>
-          {availability === "made_to_order" ? (
+          {availability === "MADE_TO_ORDER" ? (
             <label className={labelClass}>
               Бэлэн болох хоног
               <input name="leadDays" type="number" min={1} required defaultValue={product?.leadDays ?? 7} aria-invalid={!!errors.leadDays} className={inputClass} />
@@ -239,21 +241,67 @@ export function ProductForm({
           ) : null}
         </div>
 
-        <fieldset>
-          <legend className={labelClass}>Өнгө</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {(Object.keys(productColors) as ColorKey[]).map((key) => (
-              <label
-                key={key}
-                className="flex cursor-pointer items-center gap-2 rounded-full border border-[#eadfd5] px-3 py-1.5 text-[11px] text-[#4a3b35] has-[:checked]:border-[#a24456] has-[:checked]:bg-[#f7e9ec]"
-              >
-                <input type="checkbox" name="colors" value={key} defaultChecked={product?.colors?.includes(key)} className="sr-only" />
-                <span aria-hidden className="h-3.5 w-3.5 rounded-full ring-1 ring-[#2f2420]/15" style={{ background: productColors[key].hex }} />
-                {productColors[key].label}
-              </label>
+        {type === "MATERIAL" ? (
+          <fieldset className="space-y-2">
+            <legend id="product-colors-label" className={labelClass}>
+              Өнгө
+            </legend>
+            {variants.map((row) => (
+              <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_88px_88px_auto] items-center gap-2">
+                <DropdownSelect
+                  name="variantColorId"
+                  value={row.colorId}
+                  onChange={(colorId) => updateVariant(row.key, { colorId })}
+                  options={colors
+                    .filter((color) => color.id === row.colorId || !variants.some((other) => other.colorId === color.id))
+                    .map((color) => ({ value: color.id, label: colorLabel(color) }))}
+                  aria-labelledby="product-colors-label"
+                  className={inputClass}
+                />
+                <input
+                  name="variantNumber"
+                  value={row.number}
+                  onChange={(event) => updateVariant(row.key, { number: event.target.value })}
+                  maxLength={20}
+                  placeholder="Дугаар"
+                  aria-label="Өнгөний дугаар"
+                  className={inputClass}
+                />
+                <input
+                  name="variantStock"
+                  type="number"
+                  min={0}
+                  step={1}
+                  required
+                  value={row.stock}
+                  onChange={(event) => updateVariant(row.key, { stock: event.target.value })}
+                  aria-label="Үлдэгдэл"
+                  aria-invalid={!!errors.variantStock}
+                  className={inputClass}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Өнгө хасах"
+                  onClick={() => setVariants((rows) => rows.filter((item) => item.key !== row.key))}
+                >
+                  <X aria-hidden />
+                </Button>
+              </div>
             ))}
-          </div>
-        </fieldset>
+            <FieldError message={errors.variantStock} />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!unusedColor}
+              onClick={() => unusedColor && setVariants((rows) => [...rows, { key: crypto.randomUUID(), colorId: unusedColor.id, number: "", stock: "0" }])}
+            >
+              <Plus aria-hidden /> Өнгө нэмэх
+            </Button>
+          </fieldset>
+        ) : null}
       </div>
 
       <div>

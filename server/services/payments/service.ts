@@ -6,6 +6,7 @@ import * as paymentCourseRepo from "@/server/repository/finance/payment-course";
 import * as paymentPatternRepo from "@/server/repository/finance/payment-pattern";
 import * as orderItemRepo from "@/server/repository/order/order-item";
 import * as productRepo from "@/server/repository/catalog/product";
+import * as variantRepo from "@/server/repository/catalog/product-variant";
 import { transaction, type DbExecutor } from "@/server/repository/transaction";
 import { notifyAdmin, notifyCustomer } from "@/server/services/notifications/service";
 import { createOrder } from "@/server/services/orders/service";
@@ -149,7 +150,10 @@ export async function rejectPayment(id: string, reviewedBy: string | null = null
     const rejected = await paymentRepo.updatePendingPayment(id, { status: "rejected", reviewedAt: new Date(), reviewedBy }, tx);
     if (rejected?.orderId) {
       for (const item of await orderItemRepo.listItemsByOrder(rejected.orderId, tx)) {
-        if (item.productId) await productRepo.increaseStock(item.productId, item.quantity, tx);
+        // Өнгө нь устсан бол (variant_id = null) нийлбэрийг дахин тооцоход барааных зөв болно.
+        if (item.variantId) await variantRepo.increaseVariantStock(item.variantId, item.quantity, tx);
+        else if (item.productId) await productRepo.increaseStock(item.productId, item.quantity, tx);
+        if (item.productId) await productRepo.syncStockFromVariants(item.productId, tx);
       }
     }
     return rejected;

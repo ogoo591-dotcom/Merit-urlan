@@ -71,6 +71,27 @@
       "when": 1795977486595,
       "tag": "0009_product_uuid",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796040428558,
+      "tag": "0010_file_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796041785559,
+      "tag": "0011_availability_upper",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796042405616,
+      "tag": "0012_product_variant",
+      "breakpoints": true
     }
   ]
 }

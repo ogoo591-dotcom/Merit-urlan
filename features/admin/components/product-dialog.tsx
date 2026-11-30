@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { dialogHeaderClass } from "@/features/admin/components/ui";
 import { ProductForm } from "@/features/admin/components/product-form";
-import { productTypeLabels, type CategoryTrees, type OriginOption, type ProductType, type StoreProduct } from "@/types/catalog";
+import { productTypeLabels, type BrandOption, type CategoryTrees, type ColorOption, type OriginOption, type ProductType, type StoreProduct } from "@/types/catalog";
 
 // Бүтээгдэхүүн нэмэх (product байхгүй) эсвэл засах dialog. Хаахад форм unmount болж төлөв нь цэвэрлэгдэнэ.
 // trigger нь нээх товчны props (server component-оос дамжуулж болохоор элемент биш). trigger-гүй бол open/onOpenChange-ээр (⋯ цэснээс).
@@ -20,6 +20,7 @@ export function ProductDialog({
   categories,
   brands,
   origins,
+  colors,
 }: {
   trigger?: ComponentProps<typeof Button>;
   open?: boolean;
@@ -27,8 +28,9 @@ export function ProductDialog({
   product?: StoreProduct;
   defaultType: ProductType;
   categories: CategoryTrees;
-  brands: string[];
+  brands: BrandOption[];
   origins: OriginOption[];
+  colors: ColorOption[];
 }) {
   const [ownOpen, setOwnOpen] = useState(false);
   const open = openProp ?? ownOpen;
@@ -48,6 +50,7 @@ export function ProductDialog({
           categories={categories}
           brands={brands}
           origins={origins}
+          colors={colors}
           onSuccess={close}
         />
       </DialogContent>

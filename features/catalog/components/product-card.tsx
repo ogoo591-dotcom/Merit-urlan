@@ -6,13 +6,14 @@ import { AvailabilityBadge } from "@/features/catalog/components/availability-ba
 import { QuickAddButton } from "@/features/catalog/components/quick-add-button";
 import { storeMeta } from "@/features/catalog/store-paths";
 import { formatPrice } from "@/lib/format";
-import { productColors, type StoreProduct } from "@/types/catalog";
+import type { StoreProduct } from "@/types/catalog";
 
 export function ProductCard({ product }: { product: StoreProduct }) {
   const base = storeMeta[product.type].base;
   const soldOut = product.stock < 1;
   const lowStock = !soldOut && product.stock <= 3;
-  const colors = product.colors ?? [];
+  // Өнгөтэй материал: үлдэгдэлтэй өнгөнүүдийн дугуй.
+  const colors = (product.variants ?? []).filter((variant) => variant.stock > 0);
 
   return (
     <div className="group relative h-full transition hover:-translate-y-1">
@@ -41,10 +42,11 @@ export function ProductCard({ product }: { product: StoreProduct }) {
               <span className="rounded-md bg-[#f5eee8] px-2 py-1 text-[10px] font-semibold text-[#4a3b35]">{product.brand}</span>
             ) : null}
             {colors.length ? (
-              <span className="flex items-center gap-1" aria-label={`Өнгө: ${colors.map((key) => productColors[key].label).join(", ")}`}>
-                {colors.slice(0, 4).map((key) => (
-                  <span key={key} aria-hidden className="h-3 w-3 rounded-full ring-1 ring-[#2f2420]/15" style={{ background: productColors[key].hex }} />
+              <span className="flex items-center gap-1" aria-label={`${colors.length} өнгө`}>
+                {colors.slice(0, 5).map((variant) => (
+                  <span key={variant.id} aria-hidden className="size-3 rounded-full ring-1 ring-[#2f2420]/15" style={{ background: variant.hex }} />
                 ))}
+                {colors.length > 5 ? <span className="text-[10px] font-semibold text-[#7a6b63]">+{colors.length - 5}</span> : null}
               </span>
             ) : null}
             {lowStock ? (

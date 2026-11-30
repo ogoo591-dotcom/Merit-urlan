@@ -11,7 +11,8 @@ import { SaveButton } from "@/features/saved/components/save-button";
 import { AvailabilityBadge } from "@/features/catalog/components/availability-badge";
 import { storeMeta } from "@/features/catalog/store-paths";
 import { formatPrice } from "@/lib/format";
-import { productColors, type StoreProduct } from "@/types/catalog";
+import { variantLabel, type StoreProduct } from "@/types/catalog";
+import { cartLineKey } from "@/types/orders";
 
 export function ProductDetailView({ product }: { product: StoreProduct }) {
   const meta = storeMeta[product.type];
@@ -20,17 +21,30 @@ export function ProductDetailView({ product }: { product: StoreProduct }) {
   const [imageIndex, setImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  // Өнгөтэй материал: анхдагч нь үлдэгдэлтэй эхний өнгө. Үлдэгдэл, сагсны мөр сонгосон өнгөнийх.
+  const variants = product.variants ?? [];
+  const [variantId, setVariantId] = useState(variants.find((variant) => variant.stock > 0)?.id);
+  const variant = variants.find((item) => item.id === variantId);
+  const stock = variants.length ? (variant?.stock ?? 0) : product.stock;
+  const slug = cartLineKey(product.id, variant?.id);
 
   // Сагсанд байгаа тоог хасаад үлдэгдлээс хэтрэхгүй.
-  const inCart = items.find((line) => line.slug === product.id)?.quantity ?? 0;
-  const maxQuantity = Math.max(0, product.stock - inCart);
+  const inCart = items.find((line) => line.slug === slug)?.quantity ?? 0;
+  const maxQuantity = Math.max(0, stock - inCart);
   const soldOut = product.stock < 1;
   const qty = Math.min(quantity, Math.max(1, maxQuantity));
 
   const addToCart = () => {
-    if (maxQuantity < 1) return false;
+    if (maxQuantity < 1 || (variants.length && !variant)) return false;
     addItem(
-      { slug: product.id, name: product.name, price: formatPrice(product.price), priceValue: product.price, image: product.images[0] },
+      {
+        slug,
+        name: product.name,
+        price: formatPrice(product.price),
+        priceValue: product.price,
+        image: product.images[0],
+        ...(variant ? { productId: product.id, variantId: variant.id, colorName: variantLabel(variant) } : {}),
+      },
       qty,
     );
     return true;
@@ -39,12 +53,11 @@ export function ProductDetailView({ product }: { product: StoreProduct }) {
   const details = [
     { label: "Ангилал", value: product.subcategory ? `${product.category} · ${product.subcategory}` : product.category },
     ...(product.brand ? [{ label: "Брэнд", value: product.brand }] : []),
-    ...(product.colors?.length ? [{ label: "Өнгө", value: product.colors.map((key) => productColors[key].label).join(", ") }] : []),
     ...(product.origin ? [{ label: "Гарал үүсэл", value: product.origin }] : []),
-    { label: "Үлдэгдэл", value: soldOut ? "Дууссан" : `${product.stock} ширхэг` },
+    { label: variant ? `Үлдэгдэл (${variantLabel(variant)})` : "Үлдэгдэл", value: soldOut || stock < 1 ? "Дууссан" : `${stock} ширхэг` },
     {
       label: "Бэлэн болох",
-      value: product.availability === "made_to_order" ? `Захиалснаас хойш ~${product.leadDays ?? 7} хоногт` : "Шууд илгээнэ",
+      value: product.availability === "MADE_TO_ORDER" ? `Захиалснаас хойш ~${product.leadDays ?? 7} хоногт` : "Шууд илгээнэ",
     },
   ];
 
@@ -113,7 +126,7 @@ export function ProductDetailView({ product }: { product: StoreProduct }) {
           <p className="mt-4 text-[26px] font-bold text-[#a24456]">{formatPrice(product.price)}</p>
           <p className="mt-5 text-[13px] leading-[1.9] text-[#7a6b63]">{product.description}</p>
 
-          {product.availability === "made_to_order" && !soldOut ? (
+          {product.availability === "MADE_TO_ORDER" && !soldOut ? (
             <p className="mt-5 flex items-start gap-2.5 rounded-2xl bg-[#fdf6e6] px-4 py-3 text-[12px] leading-relaxed text-[#7a5200]">
               <Clock aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
               Захиалгаар хийгдэнэ. Төлбөр төлөгдсөнөөс хойш ойролцоогоор {product.leadDays ?? 7} хоногт бэлэн болно.
@@ -135,6 +148,33 @@ export function ProductDetailView({ product }: { product: StoreProduct }) {
             </p>
           ) : (
             <div className="mt-8">
+              {variants.length ? (
+                <fieldset className="mb-6">
+                  <legend className="text-[12px] font-medium text-[#4a3b35]">
+                    Өнгө{variant ? <span className="font-normal text-[#7a6b63]">: {variantLabel(variant)}</span> : null}
+                  </legend>
+                  <div className="mt-3 flex flex-wrap gap-2.5">
+                    {variants.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={item.stock < 1}
+                        onClick={() => {
+                          setVariantId(item.id);
+                          setQuantity(1);
+                        }}
+                        aria-pressed={item.id === variantId}
+                        aria-label={`${variantLabel(item)}${item.stock < 1 ? " — дууссан" : ""}`}
+                        title={`${variantLabel(item)}${item.stock < 1 ? " — дууссан" : ""}`}
+                        className={`relative size-9 rounded-full ring-1 ring-[#2f2420]/15 ring-offset-2 transition disabled:cursor-not-allowed disabled:opacity-35 ${
+                          item.id === variantId ? "ring-2 ring-[#a24456]" : "hover:ring-[#a24456]/60"
+                        }`}
+                        style={{ background: item.hex }}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+              ) : null}
               <div className="flex items-center gap-4">
                 <span className="text-[12px] font-medium text-[#4a3b35]">Тоо ширхэг</span>
                 <div className="flex items-center rounded-full border border-[#e3d6cb] bg-white">

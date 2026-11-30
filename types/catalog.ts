@@ -3,25 +3,7 @@
 export type ProductType = "HANDMADE" | "MATERIAL";
 // Админд харагдах нэр. Ерөнхий нэр нь «Бүтээгдэхүүн», нийтийн сайтад HANDMADE нь «Бүтээгдэхүүн» хэвээр (store-paths.ts).
 export const productTypeLabels: Record<ProductType, string> = { HANDMADE: "Гар урлал", MATERIAL: "Материал" };
-export type Availability = "ready" | "made_to_order";
-
-// Шүүлтүүрийн өнгө. Бараанд түлхүүрийг нь хадгална (colors: ["red", "white"]).
-export const productColors = {
-  red: { label: "Улаан", hex: "#D9473F" },
-  pink: { label: "Ягаан", hex: "#EE9AB4" },
-  orange: { label: "Улбар шар", hex: "#F08A3E" },
-  yellow: { label: "Шар", hex: "#F3CF4A" },
-  green: { label: "Ногоон", hex: "#5DAA66" },
-  blue: { label: "Цэнхэр", hex: "#6BB4E3" },
-  purple: { label: "Нил ягаан", hex: "#A78BD0" },
-  brown: { label: "Бор", hex: "#9A6644" },
-  beige: { label: "Шаргал", hex: "#E7D3B6" },
-  white: { label: "Цагаан", hex: "#FFFFFF" },
-  gray: { label: "Саарал", hex: "#A3A3A6" },
-  black: { label: "Хар", hex: "#2F2A2B" },
-  multi: { label: "Алаг", hex: "conic-gradient(#D9473F, #F3CF4A, #5DAA66, #6BB4E3, #A78BD0, #D9473F)" },
-} as const;
-export type ColorKey = keyof typeof productColors;
+export type Availability = "READY" | "MADE_TO_ORDER";
 
 // Материалын 2 үндсэн ангилал.
 export const materialCategories = ["Нэхмэлийн утас", "Туслах материал"] as const;
@@ -43,8 +25,11 @@ export type StoreProduct = {
   leadDays?: number;
   // Ангилал доторх дэд ангилал (жишээ нь "Даавуун утас", "Дэгээ зүү").
   subcategory?: string;
+  // brand = нэр (нуусан брэндийнх ирэхгүй), brandId = md_brand.id (админы форм).
   brand?: string;
-  colors?: ColorKey[];
+  brandId?: string;
+  // Өнгөтэй материал: өнгө бүр өөрийн үлдэгдэлтэй (stock = нийлбэр). Хоосон бол stock-оор зарна.
+  variants?: ProductVariant[];
   // Зөвхөн материалд: origin = нэр (дэлгэцэнд), originId = md_origin.id (шүүлт, URL).
   origin?: string;
   originId?: string;
@@ -63,7 +48,8 @@ export type CatalogFilters = {
   // Дээд эсвэл дэд ангиллын id (URL ?category=<id>).
   categoryId?: string;
   brands?: string[];
-  colors?: ColorKey[];
+  // md_color.id-ууд (URL ?color=<id>) — тухайн өнгийн хувилбартай бараа.
+  colors?: string[];
   // md_origin.id-ууд (URL ?origin=<id>).
   origins?: string[];
   availability?: Availability[];
@@ -113,3 +99,15 @@ export type OriginRef = { id: string; name: string; position: number };
 export type OriginOption = OriginRef & { isActive: boolean };
 // categoryCount/productCount: ашиглаж буй; linkedCount: устгасан барааг оруулсан (FK тул устгахад саад).
 export type AdminOrigin = OriginOption & { categoryCount: number; productCount: number; linkedCount: number };
+
+// md_brand: нуусан брэнд дэлгүүрт (карт, шүүлтүүр) харагдахгүй.
+export type BrandOption = { id: string; name: string; isActive: boolean };
+export type AdminBrand = BrandOption & { productCount: number; linkedCount: number };
+
+// md_color: материалын өнгө (hex = өнгөний дугуй). Нуусан өнгө дэлгүүрийн шүүлтүүрт гарахгүй.
+export type ColorOption = { id: string; name: string; hex: string; isActive: boolean };
+export type AdminColor = ColorOption & { productCount: number; linkedCount: number };
+// md_product_variant + өнгө. number = брэндийн өнгөний дугаар (#55).
+export type ProductVariant = { id: string; colorId: string; colorName: string; hex: string; number?: string; stock: number };
+export const variantLabel = (variant: { colorName: string; number?: string }) =>
+  variant.number ? `${variant.colorName} #${variant.number}` : variant.colorName;

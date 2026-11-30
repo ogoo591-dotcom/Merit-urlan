@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { formatDateTime, formatPrice, formatReadyDate } from "@/lib/format";
-import { formatOrderAddress, orderStatuses, type Order } from "@/types/orders";
+import { cartLineKey, formatOrderAddress, orderStatuses, type Order } from "@/types/orders";
 
 // Хүлээн авсан → Хийгдэж байна → Бэлэн → Хүргэлтэнд гарсан → Хүргэгдсэн
 function StatusSteps({ order }: { order: Order }) {
@@ -99,11 +99,12 @@ export function OrdersList({ orders, newOrderId }: { orders: Order[]; newOrderId
             </div>
 
             <ul className="mt-6 divide-y divide-[#f1ebe5] border-t border-[#f1ebe5]">
-              {order.items.map((line) => (
-                <li key={line.id} className="flex items-center gap-4 py-3">
+              {order.items.map((line, index) => (
+                <li key={`${cartLineKey(line.id, line.variantId)}-${index}`} className="flex items-center gap-4 py-3">
                   <Image src={line.image} alt="" width={48} height={48} className="h-12 w-12 rounded-lg bg-[#faf7f6] object-contain" />
                   <p className="min-w-0 flex-1 text-[12px] text-[#2f2420]">
                     {line.name}
+                    {line.colorName ? <span className="text-[#7a6b63]"> — {line.colorName}</span> : null}
                     {line.madeToOrder ? <span className="ml-2 text-[10px] text-[#8a5a00]">Захиалгаар</span> : null}
                   </p>
                   <p className="text-[12px] text-[#7a6b63]">

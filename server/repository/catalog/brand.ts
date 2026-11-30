@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/server/db/client";
 import { mdBrand } from "@/server/db/schema";
@@ -18,12 +18,10 @@ export function listBrands(db: DbExecutor = getDb()): Promise<Brand[]> {
   return db.select().from(mdBrand).orderBy(asc(mdBrand.name));
 }
 
-// Нэрээр олох, байхгүй бол нэмэх.
-export async function upsertBrandByName(name: string, db: DbExecutor = getDb()): Promise<Brand> {
-  const [row] = await db
-    .insert(mdBrand)
-    .values({ name })
-    .onConflictDoUpdate({ target: mdBrand.name, set: { name } })
-    .returning();
-  return row;
+export async function updateBrand(id: string, values: Partial<NewBrand>, db: DbExecutor = getDb()): Promise<void> {
+  await db.update(mdBrand).set(values).where(eq(mdBrand.id, id));
+}
+
+export async function deleteBrand(id: string, db: DbExecutor = getDb()): Promise<void> {
+  await db.delete(mdBrand).where(eq(mdBrand.id, id));
 }

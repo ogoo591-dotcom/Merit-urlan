@@ -27,13 +27,18 @@ server/              BACKEND бүхэлдээ (файл бүр "server-only"; ac
                        Нарийн query: <хүснэгт>-<зорилго>.ts (catalog/product-search.ts); олширвол хавтас (catalog/product/).
                        Олон сэдэв хамарсан query → report/. Бизнесийн шийдвэр гаргахгүй; функц бүр tx-ийг заавал биш авна.
   db/                client.ts (getDb, Tx), columns.ts (нийтлэг багана)
-    schema/            Drizzle хүснэгт сэдвээр: user, catalog, course, pattern, order, finance, access, notification
+    schema/            Drizzle хүснэгт сэдвээр: user, catalog, course, pattern, order, finance, access, notification, file
                        (index.ts нэгтгэнэ). Prefix: md_ үндсэн, fin_ санхүү, rl_ олон-олон холбоо,
                        enum_ кодтой холбоотой төрөл (id, code, name; код code-оор заана — enum_category_type).
+                       Кодын тогтмол утга (enum_-ийн code, CHECK-тэй text багана) ҮРГЭЛЖ ТОМ үсэг + доогуур зураас
+                       (HANDMADE, PRODUCT_IMAGE, READY, MADE_TO_ORDER) — жижиг үсгээр бичихгүй.
   payment-provider/  mock | qpay (QPay v2 invoice хэлбэртэй)
   storage/           Supabase Storage: client.ts, images.ts (media bucket, public), pattern-files.ts (private bucket). Видео → Bunny Stream
                        Бүтэц: media/products/{productId}/{uuid}.webp, media/courses/{id}/cover|gallery/…, media/patterns/{id}/cover/…,
                        private/patterns/{id}/{uuid}.pdf. DB-д bucket доторх зам, уншихдаа publicImageUrl → URL ("/…" = public/ хуучин зураг).
+                       Файлын зам = md_file (type_id → enum_file_type: PRODUCT_IMAGE, COURSE_COVER, COURSE_IMAGE, PATTERN_COVER,
+                       PATTERN_FILE; product_id | course_id | pattern_id-ийн яг нэг нь, эзэмшигч устахад cascade). Одоогоор зөвхөн
+                       барааны зураг; сургалт/схемийн cover_image, file_path, md_course_image-ийг Storage-ийн ажлаар шилжүүлнэ.
                        Upload: browser багасгаж (webp, 1600px) signed URL руу шууд — сервераар дамжихгүй. Хассан зургийг захиалгад
                        ашиглагдаагүй бол устгана; soft delete хийсэн барааны зураг үлдэнэ.
   mock/              .mock-db/db.json сан — DB руу шилжсэний дараа устгана
@@ -128,7 +133,25 @@ Merit урлан даалин урлаж зардаг, мөн даалин хи�
 Эх сурвалж: md_category (2 түвшин, position, is_active, origin_id) — админ /admin/categories-оос удирдана. Кодонд ангилал бичихгүй.
 Гарал үүсэл: md_origin (Хятад, Турк …; position = drawer-ийн дараалал) — Материал табын «Шинэ гарал үүсэл», чипийн ⋯ цэс.
 md_category.origin_id, md_product.origin_id → md_origin (restrict). Барааных: дэд ангиллынх → эцэг ангиллынх → формд гараар. URL ?origin=<id>.
-Drawer: getDrawerCategories() → lib/navigation.ts catalogCards() (дүрс/limit нь cardStyle-д ангиллын нэрээр). Барааны форм: ангилал → дэд ангилал.
+Брэнд: md_brand (гар урлал, материал хоёуланд) — /admin/categories-ийн хоёр табд «Шинэ брэнд», чипийн ⋯ цэс. Барааны формд
+сонголт (бичиж үүсгэхгүй), нэр том жижиг үсэг ялгалгүй давхардахгүй. Нуусан брэнд дэлгүүрт (карт, шүүлтүүр) гарахгүй.
+md_product.brand_id нь set null тул ашиглагдаж буй брэндийг service хорино — устгахгүй, нууна.
+
+━━━ МАТЕРИАЛЫН ӨНГӨ (ХУВИЛБАР) ━━━
+- md_color (нэр, hex, position) — /admin/categories Материал табын «Шинэ өнгө», чипийн ⋯ цэс. Нуусан өнгө = дэлгүүрийн шүүлтүүрт гарахгүй.
+- md_product_variant (product, color, number = брэндийн дугаар #55, stock) — зөвхөн материалд, нэг бараанд өнгө давхардахгүй.
+  Үнэ барааных. Хувилбартай бараанд md_product.stock = нийлбэр (productRepo.syncStockFromVariants — хасах/нэмэх бүрийн дараа).
+  Хувилбаргүй бараа (гар урлал, хайч г.м.) md_product.stock-оор хэвээр.
+- Барааны форм: «Өнгө» мөрүүд (variantColorId/variantNumber/variantStock), байвал нийт үлдэгдэл засагдахгүй. Хадгалахад өнгөөр
+  тааруулж update/insert/delete (variant_id хадгалагдана). Хүснэгтийн inline үлдэгдэл өнгөтэй бараанд байхгүй.
+- Сагс: slug = cartLineKey(productId, variantId) (types/orders.ts), мөрөнд productId, variantId, colorName. CartInput { id, variantId?, quantity }.
+  validateCart: өнгөтэй бараа бол variantId заавал, үлдэгдэл хувилбарынх. Захиалгын мөрөнд variant_id + color_name (хуулбар).
+  Төлбөр татгалзвал хувилбарын үлдэгдэл буцна (өнгө устсан бол барааных, дараа нь нийлбэрийг дахин тооцно).
+- Дэлгүүр: дэлгэрэнгүйд өнгөний дугуй (анхдагч = үлдэгдэлтэй эхнийх), картанд дугуйнууд, шуурхай нэмэх → өнгө сонгох хуудас,
+  /materials «Өнгө» шүүлтүүр (?color=<md_color.id>). Өнгө бүрийн зураг — дараагийн шат (md_file-д variant_id нэмнэ).
+Drawer: getDrawerCategories() → lib/navigation.ts catalogCards() (дүрс/limit нь cardStyle-д ангиллын нэрээр).
+Барааны форм: төрөл нь хуудасны ?type (засахад барааных), нэг «Ангилал» dropdown — дээд ангилал бүлгийн гарчиг, дэд ангилалтай бол
+зөвхөн дэд ангилал сонгогдоно (service ч шалгана). Бараа дэд ангилалтай дээд ангилалд шууд оноогдохгүй.
 URL-д ангиллын id: /handmade?category=<id> (дээд эсвэл дэд ангилал, slug байхгүй). Шүүлт StoreProduct.categoryId / topCategoryId-аар,
 category/subcategory нэр нь зөвхөн дэлгэцэнд. CatalogView id-г идэвхтэй модноос хайна (features/catalog/category-params.ts) — буруу/нуусан бол бүх бараа.
 Нэг түвшинд ангиллын нэр давхардахгүй (DB unique).

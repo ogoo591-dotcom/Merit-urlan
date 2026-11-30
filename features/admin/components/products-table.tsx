@@ -22,9 +22,9 @@ import { formatPrice } from "@/lib/format";
 import type { TableQuery } from "@/lib/table-query";
 import { cn } from "@/lib/utils";
 import { deleteProductAction, setProductActiveAction, updateStockAction } from "@/server/services/catalog/admin-actions";
-import type { CategoryTrees, OriginOption, StoreProduct } from "@/types/catalog";
+import type { BrandOption, CategoryTrees, ColorOption, OriginOption, StoreProduct } from "@/types/catalog";
 
-type FormOptions = { categories: CategoryTrees; brands: string[]; origins: OriginOption[] };
+type FormOptions = { categories: CategoryTrees; brands: BrandOption[]; origins: OriginOption[]; colors: ColorOption[] };
 
 const helper = createDataTableColumns<StoreProduct>();
 const productId = (product: StoreProduct) => product.id;
@@ -70,7 +70,7 @@ export function ProductsTable({
           id: "availability",
           header: "Бэлэн байдал",
           cell: ({ row }) =>
-            row.original.availability === "made_to_order" ? (
+            row.original.availability === "MADE_TO_ORDER" ? (
               <StatusPill className="bg-[#fdf1d6] text-[#8a5a00]">Захиалгаар · {row.original.leadDays} хоног</StatusPill>
             ) : (
               <StatusPill className="bg-[#e3f4e8] text-[#1f7a3d]">Бэлэн</StatusPill>
@@ -79,7 +79,15 @@ export function ProductsTable({
         helper.accessor("stock", {
           header: "Үлдэгдэл",
           enableSorting: true,
-          cell: ({ row }) => <StockForm product={row.original} />,
+          // Өнгөтэй бараа: нийлбэр + өнгөний тоо, үлдэгдлийг засах цонхноос өнгө бүрээр.
+          cell: ({ row }) =>
+            row.original.variants?.length ? (
+              <span className="text-[12px]">
+                {row.original.stock} <span className="text-muted-foreground">· {row.original.variants.length} өнгө</span>
+              </span>
+            ) : (
+              <StockForm product={row.original} />
+            ),
         }),
         helper.display({
           id: "actions",

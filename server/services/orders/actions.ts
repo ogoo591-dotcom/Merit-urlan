@@ -12,7 +12,11 @@ import type { CartInput, Order } from "@/types/orders";
 const cleanCart = (cart: CartInput): CartInput =>
   (Array.isArray(cart) ? cart : [])
     .slice(0, 50)
-    .map((item) => ({ id: String(item.id).slice(0, 100), quantity: Math.floor(Number(item.quantity)) }));
+    .map((item) => ({
+      id: String(item.id).slice(0, 100),
+      ...(item.variantId ? { variantId: String(item.variantId).slice(0, 60) } : {}),
+      quantity: Math.floor(Number(item.quantity)),
+    }));
 
 const cleanCourses = (courses: string[] | undefined) =>
   [...new Set((Array.isArray(courses) ? courses : []).slice(0, 20).map((id) => String(id).slice(0, 100)))];

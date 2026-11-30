@@ -1,14 +1,18 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 
+import { BrandDialog } from "@/features/admin/components/brand-dialog";
+import { BrandList } from "@/features/admin/components/brand-list";
 import { CategoryDialog } from "@/features/admin/components/category-dialog";
 import { CategoryTree } from "@/features/admin/components/category-tree";
+import { ColorDialog } from "@/features/admin/components/color-dialog";
+import { ColorList } from "@/features/admin/components/color-list";
 import { OriginDialog } from "@/features/admin/components/origin-dialog";
 import { OriginList } from "@/features/admin/components/origin-list";
 import { PageHeader } from "@/features/admin/components/ui";
 import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth";
-import { getAdminCategories, getAdminOrigins } from "@/server/services/catalog/queries";
+import { getAdminBrands, getAdminCategories, getAdminColors, getAdminOrigins } from "@/server/services/catalog/queries";
 import { productTypeLabels, type ProductType } from "@/types/catalog";
 
 const types: ProductType[] = ["HANDMADE", "MATERIAL"];
@@ -17,7 +21,7 @@ const types: ProductType[] = ["HANDMADE", "MATERIAL"];
 export default async function AdminCategoriesPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   await requireAdmin();
   const type: ProductType = (await searchParams).type === "MATERIAL" ? "MATERIAL" : "HANDMADE";
-  const [trees, origins] = await Promise.all([getAdminCategories(), getAdminOrigins()]);
+  const [trees, origins, brands, colors] = await Promise.all([getAdminCategories(), getAdminOrigins(), getAdminBrands(), getAdminColors()]);
   const nodes = trees[type];
 
   return (
@@ -28,17 +32,39 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
         action={
           <div className="flex flex-wrap gap-2">
             {type === "MATERIAL" ? (
-              <OriginDialog
-                trigger={{
-                  variant: "outline",
-                  children: (
-                    <>
-                      <Plus aria-hidden /> Шинэ гарал үүсэл
-                    </>
-                  ),
-                }}
-              />
+              <>
+                <OriginDialog
+                  trigger={{
+                    variant: "outline",
+                    children: (
+                      <>
+                        <Plus aria-hidden /> Шинэ гарал үүсэл
+                      </>
+                    ),
+                  }}
+                />
+                <ColorDialog
+                  trigger={{
+                    variant: "outline",
+                    children: (
+                      <>
+                        <Plus aria-hidden /> Шинэ өнгө
+                      </>
+                    ),
+                  }}
+                />
+              </>
             ) : null}
+            <BrandDialog
+              trigger={{
+                variant: "outline",
+                children: (
+                  <>
+                    <Plus aria-hidden /> Шинэ брэнд
+                  </>
+                ),
+              }}
+            />
             <CategoryDialog
               key={type}
               type={type}
@@ -74,6 +100,8 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
       </nav>
 
       {type === "MATERIAL" ? <OriginList origins={origins} /> : null}
+      <BrandList brands={brands} />
+      {type === "MATERIAL" ? <ColorList colors={colors} /> : null}
       <CategoryTree type={type} nodes={nodes} origins={origins} />
     </div>
   );

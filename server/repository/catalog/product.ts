@@ -161,3 +161,23 @@ export function countProductsByOrigin(db: DbExecutor = getDb()): Promise<Array<{
     .from(mdProduct)
     .groupBy(mdProduct.originId);
 }
+
+// Брэнд бүрийн барааны тоо (active = харагдаж буй, linked = устгасныг оруулсан).
+export function countProductsByBrand(db: DbExecutor = getDb()): Promise<Array<{ brandId: string | null; active: number; linked: number }>> {
+  return db
+    .select({
+      brandId: mdProduct.brandId,
+      active: sql<number>`(count(*) filter (where ${visible}))::int`,
+      linked: sql<number>`count(*)::int`,
+    })
+    .from(mdProduct)
+    .groupBy(mdProduct.brandId);
+}
+
+// Хувилбартай барааны stock = хувилбаруудын үлдэгдлийн нийлбэр (жагсаалт, «Дууссан», эрэмбэ үүгээр). Хувилбаргүй бол хөндөхгүй.
+export async function syncStockFromVariants(productId: string, db: DbExecutor = getDb()): Promise<void> {
+  await db
+    .update(mdProduct)
+    .set({ stock: sql`(select coalesce(sum(mpv.stock), 0)::int from md_product_variant mpv where mpv.product_id = ${productId})` })
+    .where(and(eq(mdProduct.id, productId), sql`exists (select 1 from md_product_variant mpv where mpv.product_id = ${productId})`));
+}

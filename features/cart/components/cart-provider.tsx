@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 // kind: "course" бол тоо ширхэг үргэлж 1 (онлайн сургалт). slug нь "course:<id>" хэлбэртэй.
+// Өнгөтэй материал: slug = cartLineKey(productId, variantId) — нэг барааны өөр өнгө тусдаа мөр.
 // selected: сагснаас аль мөрийг худалдан авахаа сонгоно (анхдагч — сонгосон).
 export type CartLine = {
   slug: string;
@@ -13,6 +14,9 @@ export type CartLine = {
   image: string;
   quantity: number;
   kind?: "product" | "course";
+  productId?: string;
+  variantId?: string;
+  colorName?: string;
   href?: string;
   selected?: boolean;
 };

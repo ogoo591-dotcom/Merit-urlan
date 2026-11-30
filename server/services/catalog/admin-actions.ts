@@ -6,14 +6,20 @@ import { errorMessage, int, money, text } from "@/server/shared/form";
 import { isUuid } from "@/server/shared/uuid";
 import { getAdminProduct } from "@/server/services/catalog/queries";
 import {
+  deleteBrand,
   deleteCategory,
+  deleteColor,
   deleteOrigin,
   deleteProduct,
   newProductId,
+  saveBrand,
   saveCategory,
+  saveColor,
   saveOrigin,
   saveProduct,
+  setBrandActive,
   setCategoryActive,
+  setColorActive,
   setOriginActive,
   setProductActive,
   setProductStock,
@@ -28,7 +34,7 @@ import {
   type ImageContentType,
   type SignedImageUpload,
 } from "@/server/storage/images";
-import { productColors, type Availability, type ColorKey, type ProductType, type StoreProduct } from "@/types/catalog";
+import type { Availability, ProductType, StoreProduct } from "@/types/catalog";
 import type { FormState } from "@/types/forms";
 
 const maxImages = 8;
@@ -70,17 +76,26 @@ export async function saveProductAction(_state: FormState, formData: FormData): 
     const stock = int(formData, "stock");
     const leadDays = int(formData, "leadDays");
     const originId = text(formData, "originId", 60);
-    // Дэд ангилал сонгосон бол түүнийг, үгүй бол ангиллыг барааны ангилал болгоно (service төрлийг шалгана).
-    const categoryId = text(formData, "subcategoryId", 60) || text(formData, "categoryId", 60);
-    const brand = text(formData, "brand", 60);
-    const colors = [...new Set(formData.getAll("colors").map(String))].filter((key): key is ColorKey => key in productColors);
+    // Хамгийн нарийн түвшний ангилал (service төрөл, дэд ангилалгүйг шалгана).
+    const categoryId = text(formData, "categoryId", 60);
+    const brandId = text(formData, "brandId", 60);
+    // Өнгөний мөрүүд (зөвхөн материал): ижил индексээр variantColorId / variantNumber / variantStock.
+    const numbers = formData.getAll("variantNumber").map(String);
+    const stocks = formData.getAll("variantStock").map(Number);
+    const variants = formData
+      .getAll("variantColorId")
+      .slice(0, 50)
+      .map((colorId, index) => ({ colorId: String(colorId).slice(0, 60), number: numbers[index]?.trim().slice(0, 20) || undefined, stock: stocks[index] }));
 
     if (!name || !categoryId) return "Нэр, ангиллаа бөглөнө үү.";
     if (!["HANDMADE", "MATERIAL"].includes(type)) return "Төрөл буруу байна.";
-    if (!["ready", "made_to_order"].includes(availability)) return "Бэлэн байдал буруу байна.";
+    if (!["READY", "MADE_TO_ORDER"].includes(availability)) return "Бэлэн байдал буруу байна.";
     if (!Number.isFinite(price) || price < 0) return "Үнэ буруу байна.";
-    if (!Number.isInteger(stock) || stock < 0) return "Үлдэгдэл 0 эсвэл түүнээс их бүхэл тоо байна.";
-    if (availability === "made_to_order" && (!Number.isInteger(leadDays) || leadDays < 1)) {
+    if (variants.some((item) => !item.colorId)) return "Өнгөө сонгоно уу.";
+    if (variants.some((item) => !Number.isInteger(item.stock) || item.stock < 0)) return "Өнгө бүрийн үлдэгдэл 0 эсвэл түүнээс их бүхэл тоо байна.";
+    // Өнгөтэй бол нийт үлдэгдлийг service өнгөнүүдээс тооцно.
+    if (!variants.length && (!Number.isInteger(stock) || stock < 0)) return "Үлдэгдэл 0 эсвэл түүнээс их бүхэл тоо байна.";
+    if (availability === "MADE_TO_ORDER" && (!Number.isInteger(leadDays) || leadDays < 1)) {
       return "Захиалгаар хийх бол бэлэн болох хоногийг оруулна уу.";
     }
 
@@ -105,14 +120,13 @@ export async function saveProductAction(_state: FormState, formData: FormData): 
       images,
       category: "",
       type,
-      stock,
+      stock: variants.length ? 0 : stock,
       availability,
-      ...(availability === "made_to_order" ? { leadDays } : {}),
-      ...(brand ? { brand } : {}),
-      ...(colors.length ? { colors } : {}),
+      ...(availability === "MADE_TO_ORDER" ? { leadDays } : {}),
+      ...(brandId ? { brandId } : {}),
       ...(type === "MATERIAL" && originId ? { originId } : {}),
     };
-    await saveProduct(product, categoryId, originalId);
+    await saveProduct(product, categoryId, originalId, variants);
   });
   // Хадгалагдаагүй бол дөнгөж upload хийсэн зургийг устгана (result нь requireAdmin давсны дараа л ирнэ).
   if (result?.error) await removeImages(uploaded);
@@ -177,4 +191,40 @@ export async function setOriginActiveAction(id: string, isActive: boolean) {
 export async function deleteOriginAction(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "");
   await runAdminAction(() => (id ? deleteOrigin(id) : Promise.resolve()), "/");
+}
+
+// ---- Брэнд ----
+
+export async function saveBrandAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const result = await runAdminForm(() => saveBrand({ id: text(formData, "id", 60) || undefined, name: text(formData, "name", 60) }));
+  return result ?? { ok: true };
+}
+
+export async function setBrandActiveAction(id: string, isActive: boolean) {
+  await runAdminAction(() => setBrandActive(String(id), Boolean(isActive)), "/");
+}
+
+// Ашиглагдаж буй бол UI-д товч идэвхгүй; service дахин шалгана.
+export async function deleteBrandAction(formData: FormData): Promise<void> {
+  const id = String(formData.get("id") ?? "");
+  await runAdminAction(() => (id ? deleteBrand(id) : Promise.resolve()), "/");
+}
+
+// ---- Өнгө ----
+
+export async function saveColorAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const result = await runAdminForm(() =>
+    saveColor({ id: text(formData, "id", 60) || undefined, name: text(formData, "name", 40), hex: text(formData, "hex", 7) }),
+  );
+  return result ?? { ok: true };
+}
+
+export async function setColorActiveAction(id: string, isActive: boolean) {
+  await runAdminAction(() => setColorActive(String(id), Boolean(isActive)), "/");
+}
+
+// Ашиглагдаж буй бол UI-д товч идэвхгүй; service дахин шалгана.
+export async function deleteColorAction(formData: FormData): Promise<void> {
+  const id = String(formData.get("id") ?? "");
+  await runAdminAction(() => (id ? deleteColor(id) : Promise.resolve()), "/");
 }

@@ -31,6 +31,8 @@ async function toOrders(rows: orderRepo.OrderRow[]): Promise<Order[]> {
         .filter((item) => item.orderId === row.id)
         .map((item) => ({
           id: item.productId ?? "",
+          ...(item.variantId ? { variantId: item.variantId } : {}),
+          ...(item.colorName ? { colorName: item.colorName } : {}),
           name: item.name,
           image: item.image ?? "/Logo.png",
           price: item.price,

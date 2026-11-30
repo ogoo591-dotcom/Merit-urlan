@@ -72,6 +72,7 @@ export function CartLineRow({
             ) : (
               name
             )}
+            {line.colorName ? <span className="mt-0.5 block text-[11px] text-[#7a6b63]">Өнгө: {line.colorName}</span> : null}
             {line.kind === "course" ? (
               <span className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-[#f7e9ec] px-2 py-0.5 text-[10px] font-semibold text-[#a24456]">
                 <GraduationCap aria-hidden className="h-3 w-3" /> Онлайн сургалт

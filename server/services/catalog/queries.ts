@@ -3,29 +3,32 @@ import "server-only";
 import { tableOffset, type Paged, type TableQuery } from "@/lib/table-query";
 import * as brandRepo from "@/server/repository/catalog/brand";
 import * as categoryRepo from "@/server/repository/catalog/category";
+import * as colorRepo from "@/server/repository/catalog/color";
 import * as originRepo from "@/server/repository/catalog/origin";
 import * as productRepo from "@/server/repository/catalog/product";
-import * as productColorRepo from "@/server/repository/catalog/product-color";
-import * as productImageRepo from "@/server/repository/catalog/product-image";
+import * as variantRepo from "@/server/repository/catalog/product-variant";
+import * as fileRepo from "@/server/repository/file/file";
 import { publicImageUrl } from "@/server/storage/images";
 import {
-  productColors,
   type AdminCategoryNode,
+  type AdminBrand,
+  type AdminColor,
+  type ColorOption,
   type AdminOrigin,
+  type BrandOption,
   type AdminProductSort,
   type Availability,
   type Catalog,
   type CatalogFilters,
   type CategoryNode,
   type CategoryTrees,
-  type ColorKey,
   type OriginOption,
   type ProductSort,
   type ProductType,
   type StoreProduct,
 } from "@/types/catalog";
 
-// Бараа, материал унших. DB-ийн мөрийг (md_product + ангилал, брэнд, зураг, өнгө) StoreProduct хэлбэр рүү угсарна.
+// Бараа, материал унших. DB-ийн мөрийг (md_product + ангилал, брэнд, зураг, өнгөний хувилбар) StoreProduct хэлбэр рүү угсарна.
 // Барааны тоо цөөн (хэдэн зуу) тул шүүлт, facet тооллыг санах ойд хийнэ; олширвол repository/catalog/product-search.ts руу шилжүүлнэ.
 
 async function toStoreProducts(
@@ -34,18 +37,35 @@ async function toStoreProducts(
 ): Promise<StoreProduct[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
-  const [categories, brands, origins, images, colors] = await Promise.all([
+  const [categories, brands, origins, images, variants, colors] = await Promise.all([
     loadedCategories ?? categoryRepo.listCategories(),
     brandRepo.listBrands(),
     originRepo.listOrigins(),
-    productImageRepo.listImagesByProductIds(ids),
-    productColorRepo.listColorsByProductIds(ids),
+    fileRepo.listFilesByProductIds(ids, "PRODUCT_IMAGE"),
+    variantRepo.listVariantsByProductIds(ids),
+    colorRepo.listColors(),
   ]);
   const categoryById = new Map(
     categories.map((category) => [category.id, category]),
   );
-  const brandById = new Map(brands.map((brand) => [brand.id, brand.name]));
+  // Нуусан брэндийн нэр дэлгүүрт (карт, шүүлтүүр) гарахгүй; brandId нь админы формд.
+  const brandById = new Map(brands.filter((brand) => brand.isActive).map((brand) => [brand.id, brand.name]));
   const originById = new Map(origins.map((origin) => [origin.id, origin.name]));
+  const colorById = new Map(colors.map((color) => [color.id, color]));
+  const variantsOf = (productId: string) =>
+    variants
+      .filter((variant) => variant.productId === productId)
+      .map((variant) => {
+        const color = colorById.get(variant.colorId)!;
+        return {
+          id: variant.id,
+          colorId: color.id,
+          colorName: color.name,
+          hex: color.hex,
+          ...(variant.number ? { number: variant.number } : {}),
+          stock: variant.stock,
+        };
+      });
   const group = <T>(
     list: T[],
     key: (item: T) => string,
@@ -58,13 +78,8 @@ async function toStoreProducts(
   };
   const imagesOf = group(
     images,
-    (image) => image.productId,
+    (image) => image.productId!,
     (image) => publicImageUrl(image.path),
-  );
-  const colorsOf = group(
-    colors,
-    (color) => color.productId,
-    (color) => color.colorKey,
   );
 
   return rows.map((row) => {
@@ -72,7 +87,7 @@ async function toStoreProducts(
     if (!own) throw new Error(`Барааны ангилал олдсонгүй: ${row.id}`);
     const parent = own.parentId ? categoryById.get(own.parentId) : undefined;
     const brand = row.brandId ? brandById.get(row.brandId) : undefined;
-    const itemColors = (colorsOf.get(row.id) ?? []) as ColorKey[];
+    const productVariants = variantsOf(row.id);
     return {
       id: row.id,
       name: row.name,
@@ -87,9 +102,10 @@ async function toStoreProducts(
       availability: row.availability,
       ...(row.leadDays !== null ? { leadDays: row.leadDays } : {}),
       ...(parent ? { subcategory: own.name } : {}),
+      ...(row.brandId ? { brandId: row.brandId } : {}),
       ...(brand ? { brand } : {}),
-      ...(itemColors.length ? { colors: itemColors } : {}),
       ...(row.originId ? { originId: row.originId, origin: originById.get(row.originId) } : {}),
+      ...(productVariants.length ? { variants: productVariants } : {}),
       isActive: row.isActive,
     };
   });
@@ -156,6 +172,18 @@ export async function getAdminOrigins(): Promise<AdminOrigin[]> {
   }));
 }
 
+const toBrandOption = (brand: brandRepo.Brand): BrandOption => ({ id: brand.id, name: brand.name, isActive: brand.isActive });
+
+// Админ: брэнд бүхэн, хэдэн бараа ашиглаж буйтай нь.
+export async function getAdminBrands(): Promise<AdminBrand[]> {
+  const [brands, counts] = await Promise.all([brandRepo.listBrands(), productRepo.countProductsByBrand()]);
+  return brands.map((brand) => ({
+    ...toBrandOption(brand),
+    productCount: counts.find((item) => item.brandId === brand.id)?.active ?? 0,
+    linkedCount: counts.find((item) => item.brandId === brand.id)?.linked ?? 0,
+  }));
+}
+
 // Админы ангиллын хуудас: нуусныг оруулж, барааны тоотой.
 export async function getAdminCategories(): Promise<Record<ProductType, AdminCategoryNode[]>> {
   const [rows, counts, origins] = await Promise.all([
@@ -213,10 +241,37 @@ export async function getAdminProducts(type: ProductType, query: TableQuery<Admi
   return { rows: await toStoreProducts(rows), total };
 }
 
-// Барааны форм: ангиллын мод, гарал үүсэл (нуусныг оруулна) ба брэндийн санал болгох жагсаалт.
-export async function getProductFormOptions(): Promise<{ categories: CategoryTrees; brands: string[]; origins: OriginOption[] }> {
-  const [categories, brands, origins] = await Promise.all([categoryRepo.listCategories(), brandRepo.listBrands(), originRepo.listOrigins()]);
-  return { categories: toCategoryTrees(categories, origins, true), brands: brands.map((brand) => brand.name), origins: origins.map(toOriginOption) };
+const toColorOption = (color: colorRepo.Color): ColorOption => ({ id: color.id, name: color.name, hex: color.hex, isActive: color.isActive });
+
+// Барааны форм: ангиллын мод, гарал үүсэл, брэнд, өнгө (нуусныг оруулна).
+export async function getProductFormOptions(): Promise<{
+  categories: CategoryTrees;
+  brands: BrandOption[];
+  origins: OriginOption[];
+  colors: ColorOption[];
+}> {
+  const [categories, brands, origins, colors] = await Promise.all([
+    categoryRepo.listCategories(),
+    brandRepo.listBrands(),
+    originRepo.listOrigins(),
+    colorRepo.listColors(),
+  ]);
+  return {
+    categories: toCategoryTrees(categories, origins, true),
+    brands: brands.map(toBrandOption),
+    origins: origins.map(toOriginOption),
+    colors: colors.map(toColorOption),
+  };
+}
+
+// Админ: өнгө бүхэн, хэдэн бараа ашиглаж буйтай нь.
+export async function getAdminColors(): Promise<AdminColor[]> {
+  const [colors, counts] = await Promise.all([colorRepo.listColors(), variantRepo.countProductsByColor()]);
+  return colors.map((color) => ({
+    ...toColorOption(color),
+    productCount: counts.find((item) => item.colorId === color.id)?.active ?? 0,
+    linkedCount: counts.find((item) => item.colorId === color.id)?.linked ?? 0,
+  }));
 }
 
 function sortItems(items: StoreProduct[], sort: ProductSort) {
@@ -229,19 +284,18 @@ function sortItems(items: StoreProduct[], sort: ProductSort) {
 }
 
 const availabilityLabels: Record<Availability, string> = {
-  ready: "Бэлэн",
-  made_to_order: "Захиалгаар",
+  READY: "Бэлэн",
+  MADE_TO_ORDER: "Захиалгаар",
 };
 
 function countBy(
   items: StoreProduct[],
-  pick: (item: StoreProduct) => string[] | string | undefined,
+  pick: (item: StoreProduct) => string | undefined,
 ) {
   const counts = new Map<string, number>();
   for (const item of items) {
-    const values = pick(item);
-    for (const value of Array.isArray(values) ? values : values ? [values] : [])
-      counts.set(value, (counts.get(value) ?? 0) + 1);
+    const value = pick(item);
+    if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
   }
   return counts;
 }
@@ -249,7 +303,7 @@ function countBy(
 // Жагсаалтын хуудас: ангилал, шүүлтүүр, эрэмбэ, хуудаслалт. Шүүлтүүрийн тоо нь сонгосон ангилал дотроо тоологдоно.
 export async function getCatalog(filters: CatalogFilters): Promise<Catalog> {
   const perPage = filters.perPage ?? 12;
-  const ofType = await loadProducts(filters.type);
+  const [ofType, colors] = await Promise.all([loadProducts(filters.type), colorRepo.listColors()]);
   const searched = filters.query
     ? ofType.filter((item) => matches(item, filters.query!))
     : ofType;
@@ -266,10 +320,9 @@ export async function getCatalog(filters: CatalogFilters): Promise<Catalog> {
   const filtered = scope.filter(
     (item) =>
       has(filters.brands, item.brand) &&
+      (!filters.colors?.length || !!item.variants?.some((variant) => filters.colors!.includes(variant.colorId))) &&
       has(filters.origins, item.originId) &&
       has(filters.availability, item.availability) &&
-      (!filters.colors?.length ||
-        filters.colors.some((color) => item.colors?.includes(color))) &&
       (filters.minPrice === undefined || item.price >= filters.minPrice) &&
       (filters.maxPrice === undefined || item.price <= filters.maxPrice),
   );
@@ -286,7 +339,6 @@ export async function getCatalog(filters: CatalogFilters): Promise<Catalog> {
       count,
     }));
 
-  const colorCounts = countBy(scope, (item) => item.colors);
   const names = new Map<string, string>();
   for (const item of searched) {
     if (item.topCategoryId) names.set(item.topCategoryId, item.category);
@@ -321,14 +373,16 @@ export async function getCatalog(filters: CatalogFilters): Promise<Catalog> {
       brands: toOptions(countBy(scope, (item) => item.brand)).sort((a, b) =>
         a.label.localeCompare(b.label),
       ),
-      colors: (Object.keys(productColors) as ColorKey[])
-        .filter((key) => colorCounts.has(key))
-        .map((key) => ({
-          value: key,
-          label: productColors[key].label,
-          count: colorCounts.get(key)!,
-          swatch: productColors[key].hex,
-        })),
+      // value = md_color.id; нуусан өнгө шүүлтүүрт гарахгүй. Дараалал нь md_color.position.
+      colors: colors
+        .filter((color) => color.isActive)
+        .map((color) => ({
+          value: color.id,
+          label: color.name,
+          swatch: color.hex,
+          count: scope.filter((item) => item.variants?.some((variant) => variant.colorId === color.id)).length,
+        }))
+        .filter((option) => option.count > 0),
       // value = md_origin.id, label = нэр.
       origins: toOptions(
         countBy(scope, (item) => item.originId),
