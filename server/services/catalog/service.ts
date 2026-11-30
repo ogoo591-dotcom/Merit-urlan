@@ -5,10 +5,12 @@ import { randomUUID } from "node:crypto";
 import * as brandRepo from "@/server/repository/catalog/brand";
 import * as categoryRepo from "@/server/repository/catalog/category";
 import * as categoryTypeRepo from "@/server/repository/catalog/category-type";
+import * as colorRepo from "@/server/repository/catalog/color";
 import * as originRepo from "@/server/repository/catalog/origin";
 import * as productRepo from "@/server/repository/catalog/product";
-import * as productColorRepo from "@/server/repository/catalog/product-color";
-import * as productImageRepo from "@/server/repository/catalog/product-image";
+import * as variantRepo from "@/server/repository/catalog/product-variant";
+import * as fileRepo from "@/server/repository/file/file";
+import * as fileTypeRepo from "@/server/repository/file/file-type";
 import * as orderItemRepo from "@/server/repository/order/order-item";
 import { transaction } from "@/server/repository/transaction";
 import { publicImageUrl, removeImages } from "@/server/storage/images";
@@ -21,27 +23,36 @@ export function newProductId() {
   return randomUUID();
 }
 
+export type VariantInput = { colorId: string; number?: string; stock: number };
+
 // product.images нь bucket доторх зам (эсвэл public/ доторх хуучин зам). Хассан зургийг transaction-ий дараа bucket-аас устгана.
 // categoryId нь хамгийн нарийн түвшний ангилал. Гарал үүсэл: ангиллынх → эцэг ангиллынх → формд гараар өгсөн.
-export async function saveProduct(product: StoreProduct, categoryId: string, originalId?: string) {
+// variants: зөвхөн материалд. Байвал stock = нийлбэр; өнгөөр нь тааруулж шинэчилнэ (захиалгын variant_id хадгалагдана).
+export async function saveProduct(product: StoreProduct, categoryId: string, originalId?: string, variants: VariantInput[] = []) {
   const category = await categoryRepo.findCategory(categoryId);
   if (!category) throw new Error("Ангилал олдсонгүй.");
   if (category.typeCode !== product.type) throw new Error("Ангилал барааны төрөлтэй таарахгүй байна.");
+  // Дэд ангилалтай ангилалд шууд оноовол дэлгүүрийн дэд ангиллын шүүлтүүрт гарахгүй.
+  if ((await categoryRepo.listCategories()).some((item) => item.parentId === category.id)) throw new Error("Дэд ангиллаа сонгоно уу.");
   const parent = category.parentId ? await categoryRepo.findCategory(category.parentId) : null;
   const originId = category.originId ?? parent?.originId ?? product.originId ?? null;
   if (originId && product.type !== "MATERIAL") throw new Error("Гарал үүсэл зөвхөн материалд байна.");
-  const before = originalId ? (await productImageRepo.listImagesByProductIds([originalId])).map((image) => image.path) : [];
+  if (variants.length && product.type !== "MATERIAL") throw new Error("Өнгө зөвхөн материалд байна.");
+  if (new Set(variants.map((item) => item.colorId)).size !== variants.length) throw new Error("Нэг өнгийг давхар нэмсэн байна.");
+  if (variants.length) {
+    const colorIds = new Set((await colorRepo.listColors()).map((item) => item.id));
+    if (variants.some((item) => !colorIds.has(item.colorId))) throw new Error("Өнгө олдсонгүй.");
+  }
+  if (product.brandId && !(await brandRepo.listBrands()).some((item) => item.id === product.brandId)) throw new Error("Брэнд олдсонгүй.");
+  const before = originalId ? (await fileRepo.listFilesByProductIds([originalId], "PRODUCT_IMAGE")).map((file) => file.path) : [];
   await transaction(async (tx) => {
-    const brandId = product.brand
-      ? (await brandRepo.upsertBrandByName(product.brand, tx)).id
-      : null;
     const values = {
       categoryId,
-      brandId,
+      brandId: product.brandId ?? null,
       name: product.name,
       description: product.description,
       price: product.price,
-      stock: product.stock,
+      stock: variants.length ? variants.reduce((sum, item) => sum + item.stock, 0) : product.stock,
       availability: product.availability,
       leadDays: product.leadDays ?? null,
       originId,
@@ -54,21 +65,23 @@ export async function saveProduct(product: StoreProduct, categoryId: string, ori
         throw new Error("Энэ ID-тай бараа аль хэдийн байна.");
       await productRepo.insertProducts([{ id, ...values }], tx);
     }
-    await productImageRepo.deleteImagesByProduct(id, tx);
-    await productImageRepo.insertProductImages(
-      product.images.map((path, position) => ({
-        productId: id,
-        path,
-        position,
-      })),
+    const typeId = await fileTypeRepo.findFileTypeId("PRODUCT_IMAGE", tx);
+    if (!typeId) throw new Error("Файлын төрөл олдсонгүй.");
+    await fileRepo.deleteFilesByProduct(id, "PRODUCT_IMAGE", tx);
+    await fileRepo.insertFiles(
+      product.images.map((path, position) => ({ typeId, productId: id, path, position })),
       tx,
     );
-    await productColorRepo.deleteColorsByProduct(id, tx);
-    await productColorRepo.insertProductColors(
-      [...new Set(product.colors ?? [])].map((colorKey) => ({
-        productId: id,
-        colorKey,
-      })),
+
+    const existing = await variantRepo.listVariantsByProductIds([id], tx);
+    for (const [position, item] of variants.entries()) {
+      const current = existing.find((variant) => variant.colorId === item.colorId);
+      const values = { number: item.number ?? null, stock: item.stock, position };
+      if (current) await variantRepo.updateVariant(current.id, values, tx);
+      else await variantRepo.insertVariants([{ productId: id, colorId: item.colorId, ...values }], tx);
+    }
+    await variantRepo.deleteVariants(
+      existing.filter((variant) => !variants.some((item) => item.colorId === variant.colorId)).map((variant) => variant.id),
       tx,
     );
   });
@@ -91,7 +104,9 @@ export async function setProductActive(id: string, isActive: boolean) {
   await productRepo.updateProduct(id, { isActive });
 }
 
+// Өнгөтэй барааны үлдэгдэл өнгө бүрээр (засах цонхноос) өөрчлөгдөнө.
 export async function setProductStock(id: string, stock: number) {
+  if ((await variantRepo.listVariantsByProductIds([id])).length) throw new Error("Өнгө тус бүрийн үлдэгдлийг засах цонхноос өөрчилнө үү.");
   await productRepo.updateProduct(id, {
     stock: Math.max(0, Math.floor(stock)),
   });
@@ -210,6 +225,73 @@ export async function deleteOrigin(id: string) {
     await originRepo.deleteOrigin(id);
   } catch (error) {
     if (pgErrorCode(error) === "23503") throw new Error("Холбоотой өгөгдөлтэй тул устгах боломжгүй. Нууж болно.");
+    throw error;
+  }
+}
+
+// ---- Брэнд (админ) ----
+
+// Нэр том жижиг үсэг ялгалгүй давхардахгүй («alize» ≠ шинэ брэнд).
+export async function saveBrand(input: { id?: string; name: string }) {
+  const name = input.name.trim();
+  if (!name) throw new Error("Нэрээ бөглөнө үү.");
+  const brands = await brandRepo.listBrands();
+  if (input.id && !brands.some((item) => item.id === input.id)) throw new Error("Брэнд олдсонгүй.");
+  if (brands.some((item) => item.id !== input.id && item.name.toLowerCase() === name.toLowerCase())) {
+    throw new Error(`«${name}» брэнд аль хэдийн байна.`);
+  }
+  try {
+    if (input.id) await brandRepo.updateBrand(input.id, { name });
+    else await brandRepo.insertBrands([{ name }]);
+  } catch (error) {
+    if (pgErrorCode(error) === "23505") throw new Error(`«${name}» брэнд аль хэдийн байна.`);
+    throw error;
+  }
+}
+
+export async function setBrandActive(id: string, isActive: boolean) {
+  await brandRepo.updateBrand(id, { isActive });
+}
+
+// FK нь set null тул DB саад болохгүй — бараа (устгасан ч) ашиглаж буй бол энд хорино, оронд нь нууна.
+export async function deleteBrand(id: string) {
+  const counts = await productRepo.countProductsByBrand();
+  if (counts.some((item) => item.brandId === id && item.linked > 0)) throw new Error("Бараанд ашиглагдаж байгаа тул устгах боломжгүй. Нууж болно.");
+  await brandRepo.deleteBrand(id);
+}
+
+// ---- Өнгө (админ) ----
+
+export async function saveColor(input: { id?: string; name: string; hex: string }) {
+  const name = input.name.trim();
+  const hex = input.hex.trim().toUpperCase();
+  if (!name) throw new Error("Нэрээ бөглөнө үү.");
+  if (!/^#[0-9A-F]{6}$/.test(hex)) throw new Error("Өнгөний код буруу байна (#RRGGBB).");
+  const colors = await colorRepo.listColors();
+  if (input.id && !colors.some((item) => item.id === input.id)) throw new Error("Өнгө олдсонгүй.");
+  if (colors.some((item) => item.id !== input.id && item.name.toLowerCase() === name.toLowerCase())) throw new Error(`«${name}» өнгө аль хэдийн байна.`);
+  try {
+    if (input.id) await colorRepo.updateColor(input.id, { name, hex });
+    else await colorRepo.insertColors([{ name, hex, position: colors.reduce((max, item) => Math.max(max, item.position + 1), 0) }]);
+  } catch (error) {
+    if (pgErrorCode(error) === "23505") throw new Error(`«${name}» өнгө аль хэдийн байна.`);
+    throw error;
+  }
+}
+
+export async function setColorActive(id: string, isActive: boolean) {
+  await colorRepo.updateColor(id, { isActive });
+}
+
+// Хувилбарт (устгасан бараанд ч) ашиглагдаж буй бол устгахгүй — оронд нь нууна.
+export async function deleteColor(id: string) {
+  if ((await variantRepo.countProductsByColor()).some((item) => item.colorId === id && item.linked > 0)) {
+    throw new Error("Бараанд ашиглагдаж байгаа тул устгах боломжгүй. Нууж болно.");
+  }
+  try {
+    await colorRepo.deleteColor(id);
+  } catch (error) {
+    if (pgErrorCode(error) === "23503") throw new Error("Бараанд ашиглагдаж байгаа тул устгах боломжгүй. Нууж болно.");
     throw error;
   }
 }

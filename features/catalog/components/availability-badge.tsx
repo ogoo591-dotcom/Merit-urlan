@@ -7,7 +7,7 @@ export function AvailabilityBadge({ product, className = "" }: { product: StoreP
   if (product.stock < 1) {
     return <span className={`${base} bg-[#ece8e5] text-[#7a6b63] ${className}`}>Дууссан</span>;
   }
-  if (product.availability === "made_to_order") {
+  if (product.availability === "MADE_TO_ORDER") {
     return (
       <span className={`${base} bg-[#fdf1d6] text-[#8a5a00] ${className}`}>
         <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#e0a100]" />

@@ -14,7 +14,7 @@ import { checkCart, placeOrder } from "@/server/services/orders/actions";
 import { BankTransferDialog } from "@/features/checkout/components/bank-transfer-dialog";
 import { useData } from "@/hooks/use-data";
 import { formatPrice } from "@/lib/format";
-import { formatOrderAddress, type Order } from "@/types/orders";
+import { cartLineKey, formatOrderAddress, type Order } from "@/types/orders";
 import { newPaymentCode, type PaymentInvoice } from "@/types/payments";
 
 type Props = {
@@ -47,7 +47,7 @@ export function CheckoutForm({ defaults }: Props) {
   const productLines = selectedItems.filter((item) => item.kind !== "course");
   const courseIds = selectedItems.filter((item) => item.kind === "course").map((item) => item.slug.replace(/^course:/, ""));
   const needsDelivery = productLines.length > 0;
-  const cart = productLines.map((item) => ({ id: item.slug, quantity: item.quantity }));
+  const cart = productLines.map((item) => ({ id: item.productId ?? item.slug, ...(item.variantId ? { variantId: item.variantId } : {}), quantity: item.quantity }));
   const cartKey = JSON.stringify([cart, courseIds]);
 
   // Сагсыг одоогийн үнэ, үлдэгдэлтэй тулгаж, асуудлыг төлбөрөөс өмнө харуулна.
@@ -146,7 +146,7 @@ export function CheckoutForm({ defaults }: Props) {
             <SelectAllRow className="border-b border-[#f1ebe5] px-5 py-4 sm:px-7" />
             <ul className="divide-y divide-[#f1ebe5]">
               {items.map((item) => {
-                const line = check?.lines.find((entry) => entry.id === item.slug);
+                const line = check?.lines.find((entry) => cartLineKey(entry.id, entry.variantId) === item.slug);
                 return (
                   <li key={item.slug} className="px-5 py-5 sm:px-7">
                     <CartLineRow

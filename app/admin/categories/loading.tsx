@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Ангиллын хуудас: гарчиг + товч, 2 таб, ангиллын мод (дээд ангилал, доор нь догол мөртэй дэд ангиллууд).
+// Ангиллын хуудас: гарчиг + товч, 2 таб, брэндийн чипүүд, ангиллын мод (дээд ангилал, доор нь догол мөртэй дэд ангиллууд).
 const rows = [false, true, true, false, false, true, true, true];
 
 export default function AdminCategoriesLoading() {
@@ -16,6 +16,10 @@ export default function AdminCategoriesLoading() {
       <div className="mt-6 flex gap-2">
         <Skeleton className="h-8 w-28 rounded-full" />
         <Skeleton className="h-8 w-28 rounded-full" />
+      </div>
+      <div className="mt-4 flex gap-2">
+        <Skeleton className="h-7 w-24 rounded-full" />
+        <Skeleton className="h-7 w-24 rounded-full" />
       </div>
       <div className="mt-4 overflow-hidden rounded-[20px] border border-border bg-card">
         <div className="flex items-center gap-4 border-b border-muted px-4 py-3">

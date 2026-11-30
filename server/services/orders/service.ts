@@ -1,8 +1,10 @@
 import "server-only";
 
 import { formatShortDate } from "@/lib/format";
+import * as colorRepo from "@/server/repository/catalog/color";
 import * as productRepo from "@/server/repository/catalog/product";
-import * as productImageRepo from "@/server/repository/catalog/product-image";
+import * as variantRepo from "@/server/repository/catalog/product-variant";
+import * as fileRepo from "@/server/repository/file/file";
 import { publicImageUrl } from "@/server/storage/images";
 import * as orderRepo from "@/server/repository/order/order";
 import * as orderItemRepo from "@/server/repository/order/order-item";
@@ -10,14 +12,21 @@ import * as statusHistoryRepo from "@/server/repository/order/order-status-histo
 import { transaction, type DbExecutor } from "@/server/repository/transaction";
 import { fromUbDate, toUbDate } from "@/server/shared/date";
 import { notifyCustomer } from "@/server/services/notifications/service";
+import { variantLabel } from "@/types/catalog";
 import { orderStatusLabel, type CartInput, type Order, type OrderLine, type OrderStatus } from "@/types/orders";
 
 // Захиалга. Захиалга + төлбөрийг нэг transaction-д үүсгэх нь payments/service.ts → submitCheckout.
 
 // Сагсыг одоогийн үнэ, үлдэгдэлтэй тулгана (төлбөрөөс өмнө, мөн захиалга үүсгэх transaction дотор дахин).
+// Өнгөтэй бараа бол мөр нь хувилбартай байх ёстой, үлдэгдлийг хувилбараас шалгана.
 export async function validateCart(cart: CartInput, db?: DbExecutor) {
   const ids = [...new Set(cart.map((entry) => entry.id))];
-  const [products, images] = await Promise.all([productRepo.findProductsByIds(ids, db), productImageRepo.listImagesByProductIds(ids, db)]);
+  const [products, images, variants, colors] = await Promise.all([
+    productRepo.findProductsByIds(ids, db),
+    fileRepo.listFilesByProductIds(ids, "PRODUCT_IMAGE", db),
+    variantRepo.listVariantsByProductIds(ids, db),
+    colorRepo.listColors(db),
+  ]);
   const errors: string[] = [];
   const lines: OrderLine[] = [];
 
@@ -27,12 +36,22 @@ export async function validateCart(cart: CartInput, db?: DbExecutor) {
       errors.push("Сагсанд байгаа зарим бараа зарагдахаа больсон байна.");
       continue;
     }
-    if (!Number.isInteger(entry.quantity) || entry.quantity < 1 || entry.quantity > product.stock) {
-      errors.push(
-        product.stock === 0
-          ? `"${product.name}" дууссан байна.`
-          : `"${product.name}" — хамгийн ихдээ ${product.stock} ширхэг захиалах боломжтой.`,
-      );
+    const own = variants.filter((variant) => variant.productId === product.id);
+    const variant = own.find((item) => item.id === entry.variantId);
+    if (own.length && !variant) {
+      errors.push(`"${product.name}" — өнгөө сонгоод сагсанд дахин нэмнэ үү.`);
+      continue;
+    }
+    if (!own.length && entry.variantId) {
+      errors.push(`"${product.name}" — өнгөний сонголт өөрчлөгдсөн байна. Сагсанд дахин нэмнэ үү.`);
+      continue;
+    }
+    const color = variant ? colors.find((item) => item.id === variant.colorId) : undefined;
+    const colorName = variant && color ? variantLabel({ colorName: color.name, number: variant.number ?? undefined }) : undefined;
+    const label = colorName ? `${product.name} — ${colorName}` : product.name;
+    const stock = variant ? variant.stock : product.stock;
+    if (!Number.isInteger(entry.quantity) || entry.quantity < 1 || entry.quantity > stock) {
+      errors.push(stock === 0 ? `"${label}" дууссан байна.` : `"${label}" — хамгийн ихдээ ${stock} ширхэг захиалах боломжтой.`);
       continue;
     }
     lines.push({
@@ -42,8 +61,9 @@ export async function validateCart(cart: CartInput, db?: DbExecutor) {
       image: publicImageUrl(images.find((image) => image.productId === product.id)?.path ?? "/Logo.png"),
       price: product.price,
       quantity: entry.quantity,
-      madeToOrder: product.availability === "made_to_order",
+      madeToOrder: product.availability === "MADE_TO_ORDER",
       ...(product.leadDays !== null ? { leadDays: product.leadDays } : {}),
+      ...(variant ? { variantId: variant.id, colorName } : {}),
     });
   }
 
@@ -80,6 +100,8 @@ export async function createOrder(
     lines.map((line) => ({
       orderId: order.id,
       productId: line.id,
+      variantId: line.variantId ?? null,
+      colorName: line.colorName ?? null,
       name: line.name,
       image: line.image,
       price: line.price,
@@ -92,7 +114,13 @@ export async function createOrder(
   await statusHistoryRepo.insertStatusHistory({ orderId: order.id, status: "received" }, tx);
   // Зэрэг захиалгад үлдэгдэл хүрэлцэхгүй болвол бүх transaction буцна.
   for (const line of lines) {
-    if (!(await productRepo.decreaseStock(line.id, line.quantity, tx))) throw new Error(`"${line.name}" үлдэгдэл хүрэлцэхгүй байна.`);
+    const label = line.colorName ? `${line.name} — ${line.colorName}` : line.name;
+    if (line.variantId) {
+      if (!(await variantRepo.decreaseVariantStock(line.variantId, line.quantity, tx))) throw new Error(`"${label}" үлдэгдэл хүрэлцэхгүй байна.`);
+      await productRepo.syncStockFromVariants(line.id, tx);
+    } else if (!(await productRepo.decreaseStock(line.id, line.quantity, tx))) {
+      throw new Error(`"${label}" үлдэгдэл хүрэлцэхгүй байна.`);
+    }
   }
 
   return {

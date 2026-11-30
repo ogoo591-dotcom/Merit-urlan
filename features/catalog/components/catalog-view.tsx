@@ -7,7 +7,7 @@ import { CatalogSidebar } from "@/features/catalog/components/catalog-sidebar";
 import { ProductCard } from "@/features/catalog/components/product-card";
 import { storeMeta } from "@/features/catalog/store-paths";
 import { getCatalog, getStoreCategories, getStoreOrigins } from "@/server/services/catalog/queries";
-import { productColors, type Availability, type ColorKey, type ProductSort, type ProductType } from "@/types/catalog";
+import type { Availability, ProductSort, ProductType } from "@/types/catalog";
 import { formatPrice } from "@/lib/format";
 import { categoryRank, findCategory, subRank } from "@/features/catalog/category-params";
 
@@ -33,9 +33,10 @@ export async function CatalogView({ type, searchParams }: { type: ProductType; s
     q: single(searchParams.q),
     sort: sortOptions.find((option) => option.value === single(searchParams.sort))?.value ?? "default",
     brand: list(searchParams.brand),
-    color: list(searchParams.color).filter((key): key is ColorKey => key in productColors),
+    // md_color.id; шүүлтүүрийн сонголт нь facet-аас (нуусан өнгө ирэхгүй).
+    color: list(searchParams.color).slice(0, 20),
     origin: list(searchParams.origin).filter((value) => origins.some((origin) => origin.id === value)),
-    avail: list(searchParams.avail).filter((value): value is Availability => value === "ready" || value === "made_to_order"),
+    avail: list(searchParams.avail).filter((value): value is Availability => value === "READY" || value === "MADE_TO_ORDER"),
     min: price(searchParams.min),
     max: price(searchParams.max),
     page: Math.max(1, Math.floor(Number(single(searchParams.page))) || 1),
@@ -74,9 +75,9 @@ export async function CatalogView({ type, searchParams }: { type: ProductType; s
     href({ [key]: (state[key] as string[]).filter((item) => item !== value) } as Partial<typeof state>);
   const activeFilters = [
     ...state.brand.map((value) => ({ label: value, href: without("brand", value) })),
-    ...state.color.map((value) => ({ label: productColors[value].label, href: without("color", value) })),
+    ...state.color.map((value) => ({ label: catalog.facets.colors.find((option) => option.value === value)?.label ?? "Өнгө", href: without("color", value) })),
     ...state.origin.map((value) => ({ label: origins.find((origin) => origin.id === value)?.name ?? value, href: without("origin", value) })),
-    ...state.avail.map((value) => ({ label: value === "ready" ? "Бэлэн" : "Захиалгаар", href: without("avail", value) })),
+    ...state.avail.map((value) => ({ label: value === "READY" ? "Бэлэн" : "Захиалгаар", href: without("avail", value) })),
     ...(state.min !== undefined || state.max !== undefined
       ? [
           {

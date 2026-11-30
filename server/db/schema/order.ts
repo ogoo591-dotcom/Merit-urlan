@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../columns";
-import { mdProduct } from "./catalog";
+import { mdProduct, mdProductVariant } from "./catalog";
 import { mdUser } from "./user";
 import type { OrderStatus } from "../../../types/orders";
 
@@ -41,6 +41,9 @@ export const mdOrderItem = pgTable(
       .notNull()
       .references(() => mdOrder.id, { onDelete: "cascade" }),
     productId: uuid().references(() => mdProduct.id, { onDelete: "set null" }),
+    // Өнгөтэй материал: хувилбар (үлдэгдэл буцаахад) ба өнгөний нэрийн хуулбар («Ногоон #55»).
+    variantId: uuid().references(() => mdProductVariant.id, { onDelete: "set null" }),
+    colorName: text(),
     name: text().notNull(),
     image: text(),
     price: integer().notNull(),
@@ -56,6 +59,7 @@ export const mdOrderItem = pgTable(
     check("md_order_item_quantity_check", sql`quantity > 0`),
     index().on(t.orderId),
     index().on(t.productId),
+    index().on(t.variantId),
   ],
 ).enableRLS();
 

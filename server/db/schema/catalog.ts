@@ -5,7 +5,6 @@ import {
   index,
   integer,
   pgTable,
-  primaryKey,
   text,
   unique,
   uuid,
@@ -13,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { timestamps, visibility } from "../columns";
-import type { Availability, ColorKey, ProductType } from "../../../types/catalog";
+import type { Availability, ProductType } from "../../../types/catalog";
 
 // Ангиллын төрөл (HANDMADE | MATERIAL = апп-ын ProductType). /handmade ба /materials route-тэй холбоотой тул шинээр нэмбэл код өөрчлөгдөнө.
 export const enumCategoryType = pgTable("enum_category_type", {
@@ -61,15 +60,6 @@ export const mdBrand = pgTable("md_brand", {
   ...timestamps,
 }).enableRLS();
 
-export const mdColor = pgTable("md_color", {
-  key: text().$type<ColorKey>().primaryKey(),
-  label: text().notNull(),
-  hex: text().notNull(),
-  position: integer().notNull().default(0),
-  isActive: boolean().notNull().default(true),
-  ...timestamps,
-}).enableRLS();
-
 // Бараа ба материал (төрлийг ангиллаас нь мэднэ). id = uuid (URL /handmade/<id>, зургийн хавтас). origin_id зөвхөн материалд.
 export const mdProduct = pgTable(
   "md_product",
@@ -83,7 +73,7 @@ export const mdProduct = pgTable(
     description: text().notNull().default(""),
     price: integer().notNull(),
     stock: integer().notNull().default(0),
-    availability: text().$type<Availability>().notNull().default("ready"),
+    availability: text().$type<Availability>().notNull().default("READY"),
     leadDays: integer(),
     originId: uuid().references(() => mdOrigin.id, { onDelete: "restrict" }),
     ...visibility,
@@ -93,38 +83,47 @@ export const mdProduct = pgTable(
     check("md_product_price_check", sql`price >= 0`),
     // Зэрэг захиалахад сүүлийн ширхэгийг давхар зарахаас DB өөрөө хамгаална.
     check("md_product_stock_check", sql`stock >= 0`),
-    check("md_product_availability_check", sql`availability in ('ready', 'made_to_order')`),
-    check("md_product_lead_days_check", sql`(availability = 'made_to_order') = (lead_days is not null)`),
+    check("md_product_availability_check", sql`availability in ('READY', 'MADE_TO_ORDER')`),
+    check("md_product_lead_days_check", sql`(availability = 'MADE_TO_ORDER') = (lead_days is not null)`),
     index().on(t.categoryId),
     index().on(t.brandId),
   ],
 ).enableRLS();
 
-export const mdProductImage = pgTable(
-  "md_product_image",
+// Материалын өнгө — админ /admin/categories (Материал таб)-аас нэмнэ. hex = дэлгүүрийн өнгөний дугуй.
+export const mdColor = pgTable(
+  "md_color",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull().unique(),
+    hex: text().notNull(),
+    position: integer().notNull().default(0),
+    isActive: boolean().notNull().default(true),
+    ...timestamps,
+  },
+  () => [check("md_color_hex_check", sql`hex ~ '^#[0-9A-Fa-f]{6}$'`)],
+).enableRLS();
+
+// Өнгөтэй материалын хувилбар: өнгө бүр өөрийн үлдэгдэлтэй, үнэ нь барааных. Хувилбартай бараанд md_product.stock = нийлбэр.
+export const mdProductVariant = pgTable(
+  "md_product_variant",
   {
     id: uuid().primaryKey().defaultRandom(),
     productId: uuid()
       .notNull()
       .references(() => mdProduct.id, { onDelete: "cascade" }),
-    // media bucket доторх зам: products/<productId>/<uuid>.webp
-    path: text().notNull(),
+    colorId: uuid()
+      .notNull()
+      .references(() => mdColor.id, { onDelete: "restrict" }),
+    // Брэндийн өнгөний дугаар (Alize #55 г.м.), заавал биш.
+    number: text(),
+    stock: integer().notNull().default(0),
     position: integer().notNull().default(0),
     ...timestamps,
   },
-  (t) => [index().on(t.productId, t.position)],
-).enableRLS();
-
-export const rlProductColor = pgTable(
-  "rl_product_color",
-  {
-    productId: uuid()
-      .notNull()
-      .references(() => mdProduct.id, { onDelete: "cascade" }),
-    colorKey: text()
-      .$type<ColorKey>()
-      .notNull()
-      .references(() => mdColor.key, { onDelete: "restrict", onUpdate: "cascade" }),
-  },
-  (t) => [primaryKey({ columns: [t.productId, t.colorKey] }), index().on(t.colorKey)],
+  (t) => [
+    check("md_product_variant_stock_check", sql`stock >= 0`),
+    unique("md_product_variant_product_id_color_id_unique").on(t.productId, t.colorId),
+    index().on(t.colorId),
+  ],
 ).enableRLS();
