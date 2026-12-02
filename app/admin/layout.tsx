@@ -1,12 +1,19 @@
 import { UserButton } from "@clerk/nextjs";
+import { Bell, ExternalLink, Menu, PanelLeft } from "lucide-react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { AdminNav } from "@/components/admin/admin-nav";
-import { getAdminUser } from "@/lib/auth";
-import { countUnread } from "@/lib/data/notifications";
-import { countPendingPayments } from "@/lib/data/payments";
+import { buttonVariants } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { AdminBreadcrumb } from "@/features/admin/components/admin-breadcrumb";
+import { AdminSidebar } from "@/features/admin/components/admin-sidebar";
+import { getAdminUser } from "@/server/auth";
+import { countUnread } from "@/server/services/notifications/queries";
+import { countPendingPayments } from "@/server/services/payments/queries";
 
 export const metadata: Metadata = { title: "Админ | Merit Urlan" };
 
@@ -26,33 +33,71 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     );
   }
 
-  const [unread, pendingPayments] = await Promise.all([countUnread({ admin: true }), countPendingPayments()]);
+  const [unread, pendingPayments, cookieStore] = await Promise.all([
+    countUnread({ admin: true }),
+    countPendingPayments(),
+    cookies(),
+  ]);
+  // Sidebar хураасан эсэхийг shadcn sidebar cookie-д хадгалдаг.
+  const sidebarOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
   return (
-    <div className="flex min-h-screen bg-[#f7f3ef] text-[#2f2420]">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-[#eadfd5] bg-white p-6 md:flex">
-        <Link href="/admin" className="font-serif text-[20px]">
-          Merit урлан
-          <span className="block font-sans text-[10px] uppercase tracking-[0.2em] text-[#a24456]">Админ</span>
-        </Link>
-        <AdminNav unread={unread} pendingPayments={pendingPayments} />
-        <div className="mt-auto space-y-4">
-          <Link href="/" className="block text-[12px] text-[#7a6b63] hover:text-[#2f2420]">
-            ← Сайт руу буцах
+    <TooltipProvider>
+      {/* Апп хэлбэр: header, sidebar хөдөлгөөнгүй, зөвхөн контент дотроо scroll хийнэ (Mac-ийн уян scroll-д зай гарахгүй). */}
+      <SidebarProvider
+        defaultOpen={sidebarOpen}
+        className="h-svh flex-col overflow-hidden bg-[#f7f3ef] text-[#2f2420] [--header-height:3.5rem]"
+      >
+        <header className="z-20 flex h-(--header-height) shrink-0 items-center gap-2 border-b border-[#eadfd5] bg-white px-3 sm:px-4">
+          <SidebarTrigger className="md:hidden">
+            <Menu aria-hidden />
+            <span className="sr-only">Цэс нээх</span>
+          </SidebarTrigger>
+          <Link href="/admin" className="flex items-baseline gap-2">
+            <span className="font-serif text-[18px]">Merit урлан</span>
+            <span className="text-[10px] tracking-[0.2em] text-[#a24456] uppercase">Админ</span>
           </Link>
-          <div className="flex items-center gap-3 text-[12px]">
-            <UserButton />
-            <span className="truncate">{admin.fullName ?? admin.primaryEmailAddress?.emailAddress ?? "Админ"}</span>
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <Link
+              href="/admin/notifications"
+              aria-label={unread ? `Мэдэгдэл, уншаагүй ${unread}` : "Мэдэгдэл"}
+              className={`${buttonVariants({ variant: "ghost", size: "icon-sm" })} relative text-[#7a6b63]`}
+            >
+              <Bell aria-hidden />
+              {unread > 0 ? (
+                <span className="absolute -top-1 -right-1 min-w-4 rounded-full bg-[#a24456] px-1 text-center text-[9px] leading-4 font-semibold text-white">
+                  {unread}
+                </span>
+              ) : null}
+            </Link>
+            <Link href="/" className={`${buttonVariants({ variant: "ghost", size: "sm" })} hidden font-normal text-[#7a6b63] sm:inline-flex`}>
+              <ExternalLink aria-hidden /> Сайт руу
+            </Link>
+            <div className="flex items-center gap-2 pl-1 text-[12px]">
+              <UserButton />
+              <span className="hidden max-w-40 truncate md:inline">
+                {admin.fullName ?? admin.primaryEmailAddress?.emailAddress ?? "Админ"}
+              </span>
+            </div>
           </div>
-        </div>
-      </aside>
+        </header>
 
-      <div className="min-w-0 flex-1">
-        <div className="border-b border-[#eadfd5] bg-white px-4 py-3 md:hidden">
-          <AdminNav compact unread={unread} pendingPayments={pendingPayments} />
+        <div className="flex min-h-0 flex-1">
+          <AdminSidebar counts={{ payments: pendingPayments, notifications: unread }} />
+          {/* scroll-pt: хуудас солиход Next scrollIntoView хийхэд контент breadcrumb-ийн доор хаагдахгүй. */}
+          <SidebarInset className="min-w-0 scroll-pt-20 overflow-y-auto overscroll-contain bg-[#f7f3ef]">
+            <div className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b border-[#eadfd5] bg-white px-3 sm:px-4">
+              <SidebarTrigger className="hidden text-[#7a6b63] md:inline-flex">
+                <PanelLeft aria-hidden />
+                <span className="sr-only">Цэс хураах</span>
+              </SidebarTrigger>
+              <Separator orientation="vertical" className="mr-1 hidden h-4 self-center! bg-[#eadfd5] md:block" />
+              <AdminBreadcrumb />
+            </div>
+            <div className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-8">{children}</div>
+          </SidebarInset>
         </div>
-        <main className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-8">{children}</main>
-      </div>
-    </div>
+      </SidebarProvider>
+    </TooltipProvider>
   );
 }

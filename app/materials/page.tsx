@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
-import { CatalogView, type CatalogSearchParams } from "@/components/store/catalog-view";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
+import { CatalogView, type CatalogSearchParams } from "@/features/catalog/components/catalog-view";
 
 export const metadata: Metadata = { title: "Материал | Merit Urlan" };
 
@@ -11,7 +11,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Cat
     <>
       <SiteHeader />
       <main className="min-h-[calc(100svh-var(--header-h,130px))] bg-[#fcf6f0]">
-        <CatalogView type="material" searchParams={await searchParams} />
+        <CatalogView type="MATERIAL" searchParams={await searchParams} />
       </main>
       <SiteFooter />
     </>

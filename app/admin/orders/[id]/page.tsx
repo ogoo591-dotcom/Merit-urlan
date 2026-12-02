@@ -3,13 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { changeOrderStatus, changeReadyDate } from "@/app/admin/orders/actions";
-import { SubmitButton } from "@/components/admin/submit-button";
-import { PageHeader, StatusPill, cardClass, inputClass, primaryButton } from "@/components/admin/ui";
-import { requireAdmin } from "@/lib/auth";
-import { getOrder } from "@/lib/data/orders";
+import { changeOrderStatus, changeReadyDate } from "@/server/services/orders/admin-actions";
+import { SubmitButton } from "@/components/common/submit-button";
+import { PageHeader, StatusPill, cardClass, inputClass, primaryButton } from "@/features/admin/components/ui";
+import { requireAdmin } from "@/server/auth";
+import { getOrder } from "@/server/services/orders/queries";
 import { formatDateTime, formatPrice, formatReadyDate } from "@/lib/format";
-import { formatOrderAddress, orderStatusLabel, orderStatuses, orderStatusTone } from "@/lib/orders";
+import { cartLineKey, formatOrderAddress, orderStatusLabel, orderStatuses, orderStatusTone } from "@/types/orders";
 
 const dateInputValue = (iso?: string) =>
   iso ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar" }).format(new Date(iso)) : "";
@@ -34,11 +34,12 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           <section className={cardClass}>
             <h2 className="text-[14px] font-semibold">Бараанууд</h2>
             <ul className="mt-3 divide-y divide-[#f1ebe5]">
-              {order.items.map((line) => (
-                <li key={line.id} className="flex items-center gap-4 py-3">
+              {order.items.map((line, index) => (
+                <li key={`${cartLineKey(line.id, line.variantId)}-${index}`} className="flex items-center gap-4 py-3">
                   <Image src={line.image} alt="" width={48} height={48} className="h-12 w-12 rounded-lg bg-[#faf7f6] object-contain" />
                   <div className="min-w-0 flex-1 text-[12px]">
                     {line.name}
+                    {line.colorName ? <span className="text-muted-foreground"> — {line.colorName}</span> : null}
                     {line.madeToOrder ? (
                       <span className="ml-2 rounded-full bg-[#fdf1d6] px-2 py-0.5 text-[10px] font-semibold text-[#8a5a00]">
                         Захиалгаар · {line.leadDays} хоног

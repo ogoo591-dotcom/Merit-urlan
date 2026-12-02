@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { deletePatternAction } from "@/app/admin/patterns/actions";
-import { ConfirmButton } from "@/components/admin/confirm-button";
-import { PatternForm } from "@/components/admin/pattern-form";
-import { PageHeader } from "@/components/admin/ui";
-import { requireAdmin } from "@/lib/auth";
-import { getPatternForAdmin } from "@/lib/data/patterns";
-import { getProducts } from "@/lib/data/products";
+import { deletePatternAction } from "@/server/services/patterns/admin-actions";
+import { ConfirmButton } from "@/components/common/confirm-button";
+import { PatternForm } from "@/features/admin/components/pattern-form";
+import { PageHeader } from "@/features/admin/components/ui";
+import { requireAdmin } from "@/server/auth";
+import { getPatternForAdmin } from "@/server/services/patterns/queries";
+import { getProducts } from "@/server/services/catalog/queries";
 
 export default async function EditPatternPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const pattern = await getPatternForAdmin((await params).id);
   if (!pattern) notFound();
-  const materials = (await getProducts({ type: "material" })).map(({ id, name }) => ({ id, name }));
+  const materials = (await getProducts({ type: "MATERIAL" })).map(({ id, name }) => ({ id, name }));
 
   return (
     <div>
