@@ -37,7 +37,7 @@ export const adminNavGroups: AdminNavGroup[] = [
   {
     label: "Контент",
     items: [
-      { href: "/admin/courses", label: "Сургалт", icon: GraduationCap, newLabel: "Шинэ сургалт" },
+      { href: "/admin/courses", label: "Сургалт", icon: GraduationCap },
       ...(PATTERNS_OPEN ? [{ href: "/admin/patterns", label: "Схем", icon: BookOpen, newLabel: "Шинэ схем" }] : []),
     ],
   },

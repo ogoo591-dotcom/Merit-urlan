@@ -1,7 +1,8 @@
 import "server-only";
 
+import { tableOffset, type Paged, type TableQuery } from "@/lib/table-query";
 import * as notificationRepo from "@/server/repository/notification/notification";
-import type { AppNotification } from "@/types/notifications";
+import type { AdminNotificationSort, AppNotification } from "@/types/notifications";
 
 // Мэдэгдэл унших. Илгээх, уншсан болгох нь service.ts.
 
@@ -19,6 +20,20 @@ export function toAppNotification(row: notificationRepo.NotificationRow): AppNot
 
 export async function getAdminNotifications(): Promise<AppNotification[]> {
   return (await notificationRepo.listNotifications({ admin: true })).map(toAppNotification);
+}
+
+// Админы хүснэгт: нэг хуудас + «Бүгд / Уншаагүй» табын тоо.
+export async function getAdminNotificationsPage(
+  unread: boolean,
+  query: TableQuery<AdminNotificationSort>,
+): Promise<Paged<AppNotification> & { counts: { all: number; unread: number } }> {
+  const audience = { admin: true };
+  const search = query.q || undefined;
+  const [{ rows, total }, counts] = await Promise.all([
+    notificationRepo.listNotificationsPage({ audience, unread, search, desc: query.sort.desc, limit: query.size, offset: tableOffset(query) }),
+    notificationRepo.countNotifications(audience, search),
+  ]);
+  return { rows: rows.map(toAppNotification), total, counts };
 }
 
 export async function getCustomerNotifications(userId: string): Promise<AppNotification[]> {

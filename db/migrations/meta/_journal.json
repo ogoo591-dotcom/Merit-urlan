@@ -92,6 +92,13 @@
       "when": 1796042405616,
       "tag": "0012_product_variant",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796216554600,
+      "tag": "0013_course_telegram",
+      "breakpoints": true
     }
   ]
 }

@@ -1,9 +1,10 @@
 import "server-only";
 
-import { and, desc, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, or, type SQL } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/server/db/client";
 import { mdNotification } from "@/server/db/schema";
+import { likeContains } from "@/server/shared/search";
 
 // md_notification
 export type NotificationRow = typeof mdNotification.$inferSelect;
@@ -28,6 +29,36 @@ export async function insertNotification(row: NewNotification, db: DbExecutor = 
 
 export function listNotifications(audience: Audience, db: DbExecutor = getDb()): Promise<NotificationRow[]> {
   return db.select().from(mdNotification).where(audienceFilter(audience)).orderBy(desc(mdNotification.createdAt)).limit(500);
+}
+
+// Админы хүснэгтийн нэг хуудас + нийт тоо (unread бол зөвхөн уншаагүй, search нь мессежээс).
+export async function listNotificationsPage(
+  filter: { audience: Audience; unread?: boolean; search?: string; desc: boolean; limit: number; offset: number },
+  db: DbExecutor = getDb(),
+): Promise<{ rows: NotificationRow[]; total: number }> {
+  const where = and(
+    audienceFilter(filter.audience),
+    filter.unread ? isNull(mdNotification.readAt) : undefined,
+    filter.search ? ilike(mdNotification.message, likeContains(filter.search)) : undefined,
+  );
+  const [rows, total] = await Promise.all([
+    db
+      .select()
+      .from(mdNotification)
+      .where(where)
+      .orderBy(filter.desc ? desc(mdNotification.createdAt) : asc(mdNotification.createdAt))
+      .limit(filter.limit)
+      .offset(filter.offset),
+    db.$count(mdNotification, where),
+  ]);
+  return { rows, total };
+}
+
+// Табын тоо: бүгд ба уншаагүй (хайлттай бол хайлтын үр дүнгээс).
+export async function countNotifications(audience: Audience, search?: string, db: DbExecutor = getDb()): Promise<{ all: number; unread: number }> {
+  const where = and(audienceFilter(audience), search ? ilike(mdNotification.message, likeContains(search)) : undefined);
+  const [all, unread] = await Promise.all([db.$count(mdNotification, where), db.$count(mdNotification, and(where, isNull(mdNotification.readAt)))]);
+  return { all, unread };
 }
 
 export function countUnreadNotifications(audience: Audience, db: DbExecutor = getDb()): Promise<number> {

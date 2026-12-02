@@ -4,6 +4,7 @@ import { tableOffset, type Paged, type TableQuery } from "@/lib/table-query";
 import * as paymentRepo from "@/server/repository/finance/payment";
 import * as paymentCourseRepo from "@/server/repository/finance/payment-course";
 import * as paymentPatternRepo from "@/server/repository/finance/payment-pattern";
+import * as userRepo from "@/server/repository/user/user";
 import type { AdminPaymentSort, Payment, PaymentStatus } from "@/types/payments";
 
 // Төлбөр унших. fin_payment + нээгдэх сургалт/схемийг Payment хэлбэр рүү угсарна.
@@ -11,15 +12,18 @@ import type { AdminPaymentSort, Payment, PaymentStatus } from "@/types/payments"
 async function toPayments(rows: paymentRepo.PaymentRow[]): Promise<Payment[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
-  const [courses, patterns] = await Promise.all([
+  const userIds = [...new Set(rows.filter((row) => !row.customerName).map((row) => row.userId))];
+  const [courses, patterns, users] = await Promise.all([
     paymentCourseRepo.listPaymentCoursesByPaymentIds(ids),
     paymentPatternRepo.listPaymentPatternsByPaymentIds(ids),
+    userRepo.listUsersByIds(userIds),
   ]);
   return rows.map((row) => ({
     id: row.id,
     code: row.code,
     userId: row.userId,
     ...(row.customerName ? { customer: { name: row.customerName, phone: row.customerPhone ?? "" } } : {}),
+    ...userInfo(users.find((user) => user.id === row.userId)),
     amount: row.amount,
     status: row.status,
     ...(row.orderId !== null ? { orderId: row.orderId } : {}),
@@ -29,6 +33,10 @@ async function toPayments(rows: paymentRepo.PaymentRow[]): Promise<Payment[]> {
     createdAt: row.createdAt.toISOString(),
     ...(row.reviewedAt ? { reviewedAt: row.reviewedAt.toISOString() } : {}),
   }));
+}
+
+function userInfo(user?: userRepo.User) {
+  return user ? { user: { name: user.name ?? "", email: user.email } } : {};
 }
 
 // Админы хүснэгт: нэг хуудас + статус бүрийн тоо (табууд).

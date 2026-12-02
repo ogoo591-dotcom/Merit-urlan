@@ -5,7 +5,7 @@ import { OrdersList } from "@/features/account/components/orders-list";
 import { PendingPayments, PurchasedCourses, PurchasedPatterns } from "@/features/account/components/purchased-items";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
-import { getCourse } from "@/server/services/courses/queries";
+import { getCourse, getCourseTelegramLink } from "@/server/services/courses/queries";
 import type { CourseDetail } from "@/types/courses";
 import { getOrdersByUser } from "@/server/services/orders/queries";
 import { getPaymentsByUser } from "@/server/services/payments/queries";
@@ -30,7 +30,9 @@ export default async function AccountOrdersPage({ searchParams }: { searchParams
   // Барааны захиалгын төлбөрийн төлөв захиалгын карт дээр харагдана; энд зөвхөн сургалт/схемийн шалгагдаж буй, татгалзсан төлбөр.
   const digitalPayments = payments.filter((payment) => !payment.orderId && payment.status !== "approved");
   const [courses, patterns] = await Promise.all([
-    Promise.all(courseIds.map((id) => getCourse(id))).then((items) => items.filter(isPresent<CourseDetail>)),
+    Promise.all(courseIds.map((id) => getCourse(id))).then((items) =>
+      Promise.all(items.filter(isPresent<CourseDetail>).map(async (course) => ({ ...course, telegramUrl: await getCourseTelegramLink(course.id, userId) }))),
+    ),
     Promise.all(patternIds.map((id) => getPattern(id))).then((items) => items.filter(isPresent<PatternDetail>)),
   ]);
 
