@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { PATTERNS_OPEN } from "@/lib/site-config";
 import type { CategoryNode, ProductType } from "@/types/catalog";
 
 // ---- Ангиллын холбоос ----
@@ -107,7 +108,7 @@ export function catalogCards(type: ProductType, categories: CategoryNode[]): Nav
   return type === "HANDMADE" ? [...cards, { label: "Захиалгаар хийлгэх", icon: MessageCircle, action: "messenger" }] : cards;
 }
 
-export const navSections: NavSection[] = [
+const allSections: NavSection[] = [
   {
     id: "about",
     label: "Бидний тухай",
@@ -165,6 +166,8 @@ export const navSections: NavSection[] = [
     ],
   },
 ];
+
+export const navSections = allSections.filter((section) => section.id !== "patterns" || PATTERNS_OPEN);
 
 // Drawer-ийн доод хэсгийн туслах холбоосууд.
 export const utilityLinks: NavLink[] = [

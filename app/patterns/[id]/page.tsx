@@ -5,10 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ComingSoonPage } from "@/components/layout/coming-soon-page";
 import { purchasePattern } from "@/server/services/payments/actions";
 import { PurchaseButton } from "@/features/checkout/components/purchase-button";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { PATTERNS_OPEN } from "@/lib/site-config";
 import { formatPatternPrice } from "@/types/patterns";
 import { getPattern } from "@/server/services/patterns/queries";
 import { hasPendingPayment } from "@/server/services/payments/queries";
@@ -17,11 +19,13 @@ import { hasPatternAccess } from "@/server/services/purchases/queries";
 type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  if (!PATTERNS_OPEN) return { title: "Схем заавар | Merit Urlan" };
   const pattern = await getPattern((await params).id);
   return pattern ? { title: `${pattern.name} — схем | Merit Urlan`, description: pattern.description } : {};
 }
 
 export default async function PatternDetailPage({ params }: Props) {
+  if (!PATTERNS_OPEN) return <ComingSoonPage title="Схем заавар" />;
   const { id } = await params;
   const pattern = await getPattern(id);
   if (!pattern) notFound();
