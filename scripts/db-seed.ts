@@ -90,7 +90,6 @@ async function main() {
   const file = await import("@/server/repository/file/file");
   const fileType = await import("@/server/repository/file/file-type");
   const course = await import("@/server/repository/course/course");
-  const courseImage = await import("@/server/repository/course/course-image");
   const courseOutcome = await import("@/server/repository/course/course-outcome");
   const courseTopic = await import("@/server/repository/course/course-topic");
   const lesson = await import("@/server/repository/course/lesson");
@@ -229,17 +228,20 @@ async function main() {
         title: item.title,
         description: item.description,
         price: item.price,
-        coverImage: coverFor(item.coverSource),
         level: item.level,
         totalDuration: item.totalDuration,
         createdAt: at(index),
       })),
       tx,
     );
-    await courseImage.insertCourseImages(
-      newCourses.flatMap((item) =>
-        (item.gallerySources ?? []).map((source, position) => ({ courseId: item.id, path: coverFor(source), position })),
-      ),
+    const courseCoverType = await fileType.findFileTypeId("COURSE_COVER", tx);
+    const courseImageType = await fileType.findFileTypeId("COURSE_IMAGE", tx);
+    if (!courseCoverType || !courseImageType) throw new Error("enum_file_type-д COURSE_COVER/COURSE_IMAGE алга — db:migrate ажиллуулна уу.");
+    await file.insertFiles(
+      newCourses.flatMap((item) => [
+        { typeId: courseCoverType, courseId: item.id, path: coverFor(item.coverSource), position: 0 },
+        ...(item.gallerySources ?? []).map((source, position) => ({ typeId: courseImageType, courseId: item.id, path: coverFor(source), position })),
+      ]),
       tx,
     );
     await courseOutcome.insertCourseOutcomes(

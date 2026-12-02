@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import galleryImages from "@/lib/content/gallery-images.json";
+import { PATTERNS_OPEN } from "@/lib/site-config";
 
 function BookIcon() {
   return (
@@ -160,6 +161,7 @@ export function ServicesSection({ patternImage }: { patternImage: string | null 
             {services.map((service, index) => {
               const Icon = service.icon;
               const image = service.href === "/patterns" ? patternImage : service.image;
+              const closed = service.href === "/patterns" && !PATTERNS_OPEN;
 
               return (
                 <article
@@ -198,13 +200,19 @@ export function ServicesSection({ patternImage }: { patternImage: string | null 
                   <div className="flex flex-1 flex-col px-4 pb-3 pt-5">
                     <h3 className="text-[12px] font-semibold text-[#2f2420]">{service.title}</h3>
                     <p className="mt-3 text-[12px] text-[#7a6b63]">{service.description}</p>
-                    <Link
-                      href={service.href}
-                      className="mt-5 flex items-center justify-between rounded-xl bg-[#3d302c] px-5 py-4 text-[12px] font-semibold text-white transition hover:bg-[#2f2420]"
-                    >
-                      {service.cta}
-                      <ArrowUpRightIcon />
-                    </Link>
+                    {closed ? (
+                      <span className="mt-5 flex items-center justify-between rounded-xl bg-[#3d302c]/45 px-5 py-4 text-[12px] font-semibold text-white">
+                        Тун удахгүй
+                      </span>
+                    ) : (
+                      <Link
+                        href={service.href}
+                        className="mt-5 flex items-center justify-between rounded-xl bg-[#3d302c] px-5 py-4 text-[12px] font-semibold text-white transition hover:bg-[#2f2420]"
+                      >
+                        {service.cta}
+                        <ArrowUpRightIcon />
+                      </Link>
+                    )}
                   </div>
                 </article>
               );

@@ -133,11 +133,11 @@ export async function approvePayment(id: string, reviewedBy: string | null = nul
   });
   if (!result) return;
 
-  // Ганц сургалт/схем бол шууд тэр рүү, бусад үед "Миний захиалгууд" руу.
+  // Ганц сургалт (Telegram-д нэгдэх товчтой хуудас) / схем бол шууд тэр рүү, бусад үед "Миний захиалгууд" руу.
   const { payment, courseIds, patternIds } = result;
   const href =
     !payment.orderId && courseIds.length === 1 && !patternIds.length
-      ? `/courses/${courseIds[0]}/learn`
+      ? `/courses/${courseIds[0]}`
       : !payment.orderId && patternIds.length === 1 && !courseIds.length
         ? `/patterns/${patternIds[0]}/view`
         : "/account/orders";

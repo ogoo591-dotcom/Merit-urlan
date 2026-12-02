@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Check, CircleCheck, Lock, PlayCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleCheck, Lock, PlayCircle, Send } from "lucide-react";
 import Link from "next/link";
 
 import { purchaseCourse } from "@/server/services/payments/actions";
 import { PurchaseButton } from "@/features/checkout/components/purchase-button";
 import { useCourseProgress } from "@/features/courses/components/course-progress";
+import { TelegramJoin } from "@/features/courses/components/telegram-join";
 import { setLessonCompleted } from "@/lib/progress";
 
 export type LearnLesson = { id: string; title: string; duration: string; isFree: boolean; locked: boolean };
@@ -19,6 +20,9 @@ type Props = {
   owned: boolean;
   // Төлбөр админы шалгалтад хүлээгдэж байна.
   paymentPending?: boolean;
+  // Telegram группт байгаа төлбөртэй хичээлийн тоо, худалдаж авсан бол группын линк.
+  telegramLessons: number;
+  telegramUrl: string | null;
 };
 
 function youTubeEmbed(url: string) {
@@ -44,7 +48,7 @@ function VideoPlayer({ url, title, onEnded }: { url: string; title: string; onEn
 
 const price = (value: number) => `${value.toLocaleString("en-US")}₮`;
 
-export function LearnView({ course, lessons, currentId, videoUrl, owned, paymentPending = false }: Props) {
+export function LearnView({ course, lessons, currentId, videoUrl, owned, paymentPending = false, telegramLessons, telegramUrl }: Props) {
   const lessonIds = lessons.map((lesson) => lesson.id);
   const { userId, completed, percent, doneCount } = useCourseProgress(course.id, lessonIds);
   const index = lessons.findIndex((lesson) => lesson.id === currentId);
@@ -73,7 +77,7 @@ export function LearnView({ course, lessons, currentId, videoUrl, owned, payment
               </span>
               <p className="text-[15px] font-semibold">Энэ хичээл түгжээтэй</p>
               <p className="max-w-[360px] text-[12px] leading-relaxed text-white/70">
-                Сургалтыг авснаар бүх {lessons.length} хичээл нээгдэж, хүссэн үедээ дахин үзэх боломжтой.
+                Сургалтыг авснаар үлдсэн хичээлүүд Telegram группт нээгдэнэ.
               </p>
               <PurchaseButton action={purchaseCourse} pending={paymentPending} itemId={course.id} price={course.price} label={`Энэ сургалтыг авах — ${price(course.price)}`} />
             </div>
@@ -173,16 +177,23 @@ export function LearnView({ course, lessons, currentId, videoUrl, owned, payment
             );
           })}
         </ol>
-        {!owned ? (
-          <div className="border-t border-[#f1ebe5] p-4">
-            <PurchaseButton
-              action={purchaseCourse}
-              pending={paymentPending}
-              itemId={course.id}
-              price={course.price}
-              label={`Бүх хичээлийг нээх — ${price(course.price)}`}
-              className="w-full"
-            />
+        {telegramLessons ? (
+          <div className="space-y-3 border-t border-[#f1ebe5] p-4">
+            <p className="flex items-center gap-2 px-1 text-[12px] font-semibold text-[#2f2420]">
+              <Send aria-hidden className="h-4 w-4 text-[#229ed9]" /> +{telegramLessons} хичээл Telegram-д
+            </p>
+            {owned ? (
+              <TelegramJoin url={telegramUrl} />
+            ) : (
+              <PurchaseButton
+                action={purchaseCourse}
+                pending={paymentPending}
+                itemId={course.id}
+                price={course.price}
+                label={`Үргэлжлүүлэх — ${price(course.price)}`}
+                className="w-full"
+              />
+            )}
           </div>
         ) : null}
       </aside>

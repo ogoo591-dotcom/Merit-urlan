@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/server/db/client";
-import { finPayment } from "@/server/db/schema";
+import { finPayment, mdUser } from "@/server/db/schema";
 import { likeContains } from "@/server/shared/search";
 import type { PaymentStatus } from "@/types/payments";
 
@@ -32,15 +32,20 @@ export function listPayments(filter: { status?: PaymentStatus; userId?: string }
 export type PaymentSortColumn = "createdAt" | "amount";
 const sortColumns = { createdAt: finPayment.createdAt, amount: finPayment.amount };
 
-// Хайлт: гүйлгээний утга (MU-XXXXXX), захиалагчийн нэр, утас, тайлбар.
+// Хайлт: гүйлгээний утга (MU-XXXXXX), захиалагчийн нэр, утас, тайлбар, хэрэглэгчийн нэр/имэйл.
 function searchWhere(search?: string) {
   if (!search) return undefined;
   const pattern = likeContains(search);
+  const users = getDb()
+    .select({ id: mdUser.id })
+    .from(mdUser)
+    .where(or(ilike(mdUser.email, pattern), ilike(mdUser.name, pattern)));
   return or(
     ilike(finPayment.code, pattern),
     ilike(finPayment.customerName, pattern),
     ilike(finPayment.customerPhone, pattern),
     ilike(finPayment.summary, pattern),
+    inArray(finPayment.userId, users),
   );
 }
 

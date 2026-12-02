@@ -2,16 +2,16 @@ import { Clock, Download, Eye } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
-import { CourseProgressBar } from "@/features/courses/components/course-progress";
-import type { CourseDetail } from "@/types/courses";
+import { TelegramJoin } from "@/features/courses/components/telegram-join";
+import { telegramLessonCount, type CourseDetail } from "@/types/courses";
 import { paymentStatusLabel, paymentStatusTone, type Payment } from "@/types/payments";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import type { PatternDetail } from "@/types/patterns";
 
 const sectionTitle = "text-[16px] font-semibold text-[#2f2420]";
 
-// "Миний захиалгууд" доторх худалдаж авсан сургалт, схем (хоосон бол харагдахгүй).
-export function PurchasedCourses({ courses }: { courses: CourseDetail[] }) {
+// "Миний захиалгууд" доторх худалдаж авсан сургалт (Telegram группын линктэй), схем (хоосон бол харагдахгүй).
+export function PurchasedCourses({ courses }: { courses: Array<CourseDetail & { telegramUrl: string | null }> }) {
   if (!courses.length) return null;
   return (
     <section>
@@ -27,14 +27,9 @@ export function PurchasedCourses({ courses }: { courses: CourseDetail[] }) {
               <p className="mt-1 text-[11px] text-[#9c8c84]">
                 {course.lessonCount} хичээл · {course.totalDuration}
               </p>
-              <div className="mt-3">
-                <CourseProgressBar courseId={course.id} lessonIds={course.lessons.map((lesson) => lesson.id)} />
-              </div>
-              <Link
-                href={`/courses/${course.id}/learn`}
-                className="mt-3 self-start rounded-xl bg-[#a24456] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-[#8a3748]"
-              >
-                Үргэлжлүүлэх
+              {telegramLessonCount(course) ? <TelegramJoin url={course.telegramUrl} className="mt-3 px-4 py-2.5 text-[12px]" /> : null}
+              <Link href={`/courses/${course.id}`} className="mt-3 self-start text-[12px] font-semibold text-[#a24456] hover:underline">
+                Сургалтын хуудас
               </Link>
             </div>
           </li>

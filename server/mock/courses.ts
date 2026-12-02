@@ -3,7 +3,9 @@ import "server-only";
 // Сургалтын mock өгөгдөл. videoUrl-ууд энд байгаа тул энэ файлыг зөвхөн сервер импортолно
 // ("server-only" — client component-оос импортолбол build алдаа өгнө). Үнэ, текст түр утга.
 
-import type { CourseLevel, Lesson } from "@/types/courses";
+import type { CourseLevel, Lesson as CourseLesson } from "@/types/courses";
+
+type Lesson = Omit<CourseLesson, "isActive">;
 
 export type MockCourse = {
   id: string;

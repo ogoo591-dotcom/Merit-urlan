@@ -29,6 +29,19 @@ export function listFilesByProductIds(ids: string[], type: FileType, db: DbExecu
     .orderBy(asc(mdFile.position));
 }
 
+export function listFilesByCourseIds(ids: string[], type: FileType, db: DbExecutor = getDb()): Promise<StoredFile[]> {
+  if (ids.length === 0) return Promise.resolve([]);
+  return db
+    .select()
+    .from(mdFile)
+    .where(and(inArray(mdFile.courseId, ids), inArray(mdFile.typeId, typeIdOf(type, db))))
+    .orderBy(asc(mdFile.position));
+}
+
+export async function deleteFilesByCourse(courseId: string, type: FileType, db: DbExecutor = getDb()): Promise<void> {
+  await db.delete(mdFile).where(and(eq(mdFile.courseId, courseId), inArray(mdFile.typeId, typeIdOf(type, db))));
+}
+
 export async function deleteFilesByProduct(productId: string, type: FileType, db: DbExecutor = getDb()): Promise<void> {
   await db.delete(mdFile).where(and(eq(mdFile.productId, productId), inArray(mdFile.typeId, typeIdOf(type, db))));
 }

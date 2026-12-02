@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 
+import { PATTERNS_OPEN } from "@/lib/site-config";
 import { readPatternFile } from "@/server/storage/pattern-files";
 import { getPattern } from "@/server/services/patterns/queries";
 import { hasPatternAccess } from "@/server/services/purchases/queries";
@@ -10,6 +11,7 @@ export const runtime = "nodejs";
 // Бүтэн схем: үнэгүй бол хэн ч авна, төлбөртэй бол зөвхөн худалдаж авсан, нэвтэрсэн хэрэглэгчид сервер талаас олгоно.
 // Анхдагчаар хуудсанд харагдана, ?download=1 бол файлаар татагдана.
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!PATTERNS_OPEN) return Response.json({ error: "Схем олдсонгүй." }, { status: 404 });
   const { id } = await params;
   const pattern = await getPattern(id);
   if (!pattern) return Response.json({ error: "Схем олдсонгүй." }, { status: 404 });

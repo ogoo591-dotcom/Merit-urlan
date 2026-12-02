@@ -1,11 +1,13 @@
 import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 
+import { ComingSoonPage } from "@/components/layout/coming-soon-page";
 import { PatternCard } from "@/features/patterns/components/pattern-card";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import type { CatalogSearchParams } from "@/features/catalog/catalog-params";
 import { ListingView, parseListingParams } from "@/features/catalog/components/listing-view";
+import { PATTERNS_OPEN } from "@/lib/site-config";
 import { getPatternCatalog } from "@/server/services/patterns/queries";
 import { getPurchasedPatternIds } from "@/server/services/purchases/queries";
 
@@ -20,6 +22,7 @@ const sortOptions = [
 ];
 
 export default async function PatternsPage({ searchParams }: { searchParams: Promise<CatalogSearchParams> }) {
+  if (!PATTERNS_OPEN) return <ComingSoonPage title="Схем заавар" />;
   const state = parseListingParams(await searchParams, "access", sortOptions);
   const { userId } = await auth();
   const [catalog, purchased] = await Promise.all([

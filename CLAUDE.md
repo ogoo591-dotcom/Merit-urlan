@@ -34,11 +34,12 @@ server/              BACKEND бүхэлдээ (файл бүр "server-only"; ac
                        (HANDMADE, PRODUCT_IMAGE, READY, MADE_TO_ORDER) — жижиг үсгээр бичихгүй.
   payment-provider/  mock | qpay (QPay v2 invoice хэлбэртэй)
   storage/           Supabase Storage: client.ts, images.ts (media bucket, public), pattern-files.ts (private bucket). Видео → Bunny Stream
-                       Бүтэц: media/products/{productId}/{uuid}.webp, media/courses/{id}/cover|gallery/…, media/patterns/{id}/cover/…,
+                       Бүтэц: media/products/{productId}/{uuid}.webp, media/courses/{id}/{uuid}.webp, media/patterns/{id}/cover/…,
                        private/patterns/{id}/{uuid}.pdf. DB-д bucket доторх зам, уншихдаа publicImageUrl → URL ("/…" = public/ хуучин зураг).
                        Файлын зам = md_file (type_id → enum_file_type: PRODUCT_IMAGE, COURSE_COVER, COURSE_IMAGE, PATTERN_COVER,
-                       PATTERN_FILE; product_id | course_id | pattern_id-ийн яг нэг нь, эзэмшигч устахад cascade). Одоогоор зөвхөн
-                       барааны зураг; сургалт/схемийн cover_image, file_path, md_course_image-ийг Storage-ийн ажлаар шилжүүлнэ.
+                       PATTERN_FILE; product_id | course_id | pattern_id-ийн яг нэг нь, эзэмшигч устахад cascade). Бараа, сургалтын
+                       зураг (сургалт: эхний зураг COURSE_COVER, бусад COURSE_IMAGE). md_course.cover_image, md_course_image хуучин —
+                       устгах migration хүлээгдэж байна. Схемийн cover_image, file_path-ийг Storage-ийн ажлаар шилжүүлнэ.
                        Upload: browser багасгаж (webp, 1600px) signed URL руу шууд — сервераар дамжихгүй. Хассан зургийг захиалгад
                        ашиглагдаагүй бол устгана; soft delete хийсэн барааны зураг үлдэнэ.
   mock/              .mock-db/db.json сан — DB руу шилжсэний дараа устгана
@@ -176,6 +177,9 @@ Drawer-ийн карт: гарчиг дээр дарахад тухайн анг
 3. Сургалт (/courses) — ангилалгүй, түвшингүй (анхан/дунд/ахисан гэж ангилахгүй). 3 сургалтын багц (server/mock/courses.ts):
    Хүүхдийн багц (kids-set), Шинэ жилийн багц (new-year-set), Ороолт малгайны багц (scarf-hat-set). Drawer-т бүх сургалт жагсаалтаар (нүүр зураг, нэр, хичээлийн тоо, үнэ, "1-р хичээл үнэгүй"),
    өгөгдлийг server/services/courses/actions.ts → getDrawerCourses() server action-оор уншина. /courses хуудасны зүүн самбарт "Ангиллууд" нь 3 багцын нэр (?package=<id>), түвшний шүүлтүүргүй.
+   Сайт дээр зөвхөн үнэгүй хичээл (видео). Төлбөртэй хичээлүүд сургалт бүрийн Telegram группт (md_course.telegram_url): нэр нь client руу
+   дамжихгүй («+N хичээл Telegram-д»), линкийг getCourseTelegramLink() зөвхөн худалдаж авсан хэрэглэгчид өгнө (бот ирэхэд нэг удаагийн
+   линк болгон зөвхөн энэ функцыг солино). Хичээл бүр «Үнэгүй» тэмдэгтэй, идэвхгүй болгож болно. Шинэ сургалтын id = uuid (хуучин slug хэвээр).
 4. Схем заавар
    • Үнэгүй схем (/patterns?access=free, price = 0) — зурагтай grid; дарахад орчуулсан схем шууд нээгдэнэ (/patterns/[id]/view).
    • Төлбөртэй схем (/patterns?access=paid) — зурагтай grid; дарахад дэлгэрэнгүй → mock QPay → төлсний дараа /patterns/[id]/view автоматаар нээгдэнэ,

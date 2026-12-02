@@ -43,6 +43,8 @@ export type Payment = {
   code: string;
   userId: string;
   customer?: { name: string; phone: string };
+  // Захиалгагүй (сургалт/схем) төлбөрт: md_user-ийн нэр, имэйл.
+  user?: { name: string; email: string };
   amount: number;
   status: "pending" | "approved" | "rejected";
   orderId?: number;

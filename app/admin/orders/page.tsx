@@ -14,7 +14,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
 
   return (
     <div>
-      <PageHeader title="Захиалгууд" description="Захиалга дээр дарж дэлгэрэнгүйг харах, статус солих" />
+      <PageHeader title="Захиалгууд" description="Барааны захиалга, хүргэлтийн явц" />
       <OrdersTable rows={rows} total={total} query={query} status={status} counts={counts} />
     </div>
   );

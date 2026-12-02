@@ -1,5 +1,7 @@
 import { Banknote, Bell, BookOpen, GraduationCap, LayoutDashboard, Package, ShoppingBag, Spool, Tags, type LucideIcon } from "lucide-react";
 
+import { PATTERNS_OPEN } from "@/lib/site-config";
+
 export type AdminBadge = "payments" | "notifications";
 
 export type AdminNavItem = {
@@ -35,8 +37,8 @@ export const adminNavGroups: AdminNavGroup[] = [
   {
     label: "Контент",
     items: [
-      { href: "/admin/courses", label: "Сургалт", icon: GraduationCap, newLabel: "Шинэ сургалт" },
-      { href: "/admin/patterns", label: "Схем", icon: BookOpen, newLabel: "Шинэ схем" },
+      { href: "/admin/courses", label: "Сургалт", icon: GraduationCap },
+      ...(PATTERNS_OPEN ? [{ href: "/admin/patterns", label: "Схем", icon: BookOpen, newLabel: "Шинэ схем" }] : []),
     ],
   },
 ];

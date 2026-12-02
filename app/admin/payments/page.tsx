@@ -21,7 +21,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
     <div>
       <PageHeader
         title="Төлбөр"
-        description={`${BANK.name} ${BANK.account} дансны хуулгаас гүйлгээний утга, дүнг тулгаад баталгаажуулна. Баталгаажмагц захиалга төлөгдөж, сургалт/схем нээгдэнэ.`}
+        description={`${BANK.name} ${BANK.account} — хуулгаас гүйлгээний утга, дүнг тулгана`}
       />
       <PaymentsTable rows={rows} total={total} query={query} status={status} counts={counts} />
     </div>
