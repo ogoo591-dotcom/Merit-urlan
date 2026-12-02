@@ -1,10 +1,21 @@
 "use client";
 
+import { CircleCheck, CircleX, ExternalLink, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 import { createDataTableColumns } from "@/components/common/data-table/columns";
 import { DataTable } from "@/components/common/data-table/data-table";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { StatusPill } from "@/features/admin/components/ui";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import type { TableQuery } from "@/lib/table-query";
@@ -27,7 +38,7 @@ const columns = helper.columns([
   helper.accessor("summary", {
     header: "Тайлбар",
     cell: ({ row }) => {
-      const { orderId, summary, customer, userId } = row.original;
+      const { orderId, summary, customer, user, userId } = row.original;
       return (
         <div className="min-w-[200px]">
           {orderId ? (
@@ -38,7 +49,11 @@ const columns = helper.columns([
             <span className="font-medium">{summary}</span>
           )}
           <span className="block text-[11px] text-muted-foreground">
-            {customer ? `${customer.name} · ${customer.phone}` : `Хэрэглэгч: ${userId.slice(-8)}`}
+            {customer
+              ? `${customer.name} · ${customer.phone}`
+              : user
+                ? [user.name, user.email].filter(Boolean).join(" · ")
+                : `Хэрэглэгч: ${userId.slice(-8)}`}
           </span>
         </div>
       );
@@ -58,31 +73,7 @@ const columns = helper.columns([
     id: "actions",
     header: () => <span className="sr-only">Үйлдэл</span>,
     meta: { className: "w-0" },
-    cell: ({ row }) => {
-      const payment = row.original;
-      if (payment.status !== "pending") return null;
-      return (
-        <div className="flex justify-end gap-2">
-          <ConfirmDialog
-            title={`${payment.code} төлбөрөөс татгалзах уу?`}
-            description="Захиалгын бараа үлдэгдэлд буцаж, хэрэглэгчид мэдэгдэл очно."
-            confirmLabel="Татгалзах"
-            action={rejectPaymentAction}
-            fields={{ id: payment.id }}
-            trigger={{ variant: "destructive", size: "sm", children: "Татгалзах" }}
-          />
-          <ConfirmDialog
-            title={`${payment.code} — ${formatPrice(payment.amount)} баталгаажуулах уу?`}
-            description="Дансны хуулгад гүйлгээний утга, дүн орсныг шалгасан уу? Баталгаажмагц захиалга төлөгдөж, сургалт/схем нээгдэнэ."
-            confirmLabel="Баталгаажуулах"
-            confirmVariant="default"
-            action={approvePaymentAction}
-            fields={{ id: payment.id }}
-            trigger={{ size: "sm", className: "bg-[#2e7a43] hover:bg-[#25653a]", children: "Баталгаажуулах" }}
-          />
-        </div>
-      );
-    },
+    cell: ({ row }) => <PaymentActions payment={row.original} />,
   }),
 ]);
 
@@ -116,7 +107,7 @@ export function PaymentsTable({
       query={query}
       getRowId={paymentId}
       emptyText={status === "pending" ? "Шалгах төлбөр алга" : "Төлбөр алга"}
-      searchPlaceholder="Утга, нэр, утсаар хайх"
+      searchPlaceholder="Утга, нэр, утас, имэйлээр хайх"
       tabs={{
         param: "status",
         label: "Статусаар шүүх",
@@ -129,5 +120,61 @@ export function PaymentsTable({
       }}
       tableClassName="min-w-[860px]"
     />
+  );
+}
+
+// Мөрийн «⋯» цэс: захиалга руу, хүлээгдэж буй бол баталгаажуулах / татгалзах (хоёулаа баталгаажуулах цонхтой).
+function PaymentActions({ payment }: { payment: Payment }) {
+  const router = useRouter();
+  const [confirm, setConfirm] = useState<"approve" | "reject" | null>(null);
+  const pending = payment.status === "pending";
+  if (!pending && !payment.orderId) return null;
+
+  return (
+    <div className="flex justify-end">
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`${payment.code} — үйлдэл`} />}>
+          <MoreHorizontal aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-48 text-[12px]">
+          {payment.orderId ? (
+            <DropdownMenuItem onClick={() => router.push(`/admin/orders/${payment.orderId}`)}>
+              <ExternalLink aria-hidden /> Захиалга харах
+            </DropdownMenuItem>
+          ) : null}
+          {pending ? (
+            <>
+              <DropdownMenuItem onClick={() => setConfirm("approve")}>
+                <CircleCheck aria-hidden className="text-[#2e7a43]" /> Баталгаажуулах
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={() => setConfirm("reject")}>
+                <CircleX aria-hidden /> Татгалзах
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <ConfirmDialog
+        title={`${payment.code} — ${formatPrice(payment.amount)} баталгаажуулах уу?`}
+        description="Дансны хуулгад гүйлгээний утга, дүн орсныг шалгасан уу? Баталгаажмагц захиалга төлөгдөж, сургалт/схем нээгдэнэ."
+        confirmLabel="Баталгаажуулах"
+        confirmVariant="default"
+        action={approvePaymentAction}
+        fields={{ id: payment.id }}
+        open={confirm === "approve"}
+        onOpenChange={(open) => !open && setConfirm(null)}
+      />
+      <ConfirmDialog
+        title={`${payment.code} төлбөрөөс татгалзах уу?`}
+        description="Захиалгын бараа үлдэгдэлд буцаж, хэрэглэгчид мэдэгдэл очно."
+        confirmLabel="Татгалзах"
+        action={rejectPaymentAction}
+        fields={{ id: payment.id }}
+        open={confirm === "reject"}
+        onOpenChange={(open) => !open && setConfirm(null)}
+      />
+    </div>
   );
 }

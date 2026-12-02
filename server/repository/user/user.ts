@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/server/db/client";
 import { mdUser } from "@/server/db/schema";
@@ -14,6 +14,11 @@ export async function upsertUser(row: Omit<NewUser, "isActive">, db: DbExecutor 
   const set = { email: row.email, name: row.name, imageUrl: row.imageUrl, deletedAt: null };
   const [user] = await db.insert(mdUser).values(row).onConflictDoUpdate({ target: mdUser.id, set }).returning();
   return user;
+}
+
+export function listUsersByIds(ids: string[], db: DbExecutor = getDb()): Promise<User[]> {
+  if (ids.length === 0) return Promise.resolve([]);
+  return db.select().from(mdUser).where(inArray(mdUser.id, ids));
 }
 
 export async function setUserActive(id: string, isActive: boolean, db: DbExecutor = getDb()): Promise<void> {

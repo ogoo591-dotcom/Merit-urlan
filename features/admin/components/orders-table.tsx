@@ -1,12 +1,28 @@
 "use client";
 
+import { Banknote, Check, ExternalLink, ListChecks, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 import { createDataTableColumns } from "@/components/common/data-table/columns";
 import { DataTable } from "@/components/common/data-table/data-table";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { StatusPill } from "@/features/admin/components/ui";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import type { TableQuery } from "@/lib/table-query";
+import { changeOrderStatus } from "@/server/services/orders/admin-actions";
 import { orderStatusLabel, orderStatuses, orderStatusTone, type Order, type OrderStatus } from "@/types/orders";
 import { paymentStatusTone } from "@/types/payments";
 
@@ -60,6 +76,12 @@ const columns = helper.columns([
     meta: { className: "text-right" },
     cell: ({ getValue }) => <span className="font-semibold">{formatPrice(getValue())}</span>,
   }),
+  helper.display({
+    id: "actions",
+    header: () => <span className="sr-only">Үйлдэл</span>,
+    meta: { className: "w-0" },
+    cell: ({ row }) => <OrderActions order={row.original} />,
+  }),
 ]);
 
 export function OrdersTable({
@@ -93,5 +115,58 @@ export function OrdersTable({
       }}
       tableClassName="min-w-[720px]"
     />
+  );
+}
+
+// Мөрийн «⋯» цэс: дэлгэрэнгүй, төлөв солих (баталгаажуулж — захиалагчид мэдэгдэл очно), хүлээгдэж буй төлбөр рүү.
+function OrderActions({ order }: { order: Order }) {
+  const router = useRouter();
+  const [nextStatus, setNextStatus] = useState<OrderStatus | null>(null);
+
+  return (
+    <div className="flex justify-end">
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Захиалга #${order.id} — үйлдэл`} />}>
+          <MoreHorizontal aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-48 text-[12px]">
+          <DropdownMenuItem onClick={() => router.push(`/admin/orders/${order.id}`)}>
+            <ExternalLink aria-hidden /> Дэлгэрэнгүй
+          </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger className="text-[12px]">
+              <ListChecks aria-hidden /> Төлөв солих
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="min-w-44 text-[12px]">
+              {orderStatuses.map((item) => (
+                <DropdownMenuItem key={item.key} disabled={item.key === order.status} onClick={() => setNextStatus(item.key)}>
+                  {item.key === order.status ? <Check aria-hidden /> : <span aria-hidden className="size-4" />}
+                  {item.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          {order.payment.status === "pending" ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => router.push(`/admin/payments?q=${encodeURIComponent(order.payment.transactionId)}`)}>
+                <Banknote aria-hidden /> Төлбөр шалгах
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <ConfirmDialog
+        title={`#${order.id} захиалгыг «${nextStatus ? orderStatusLabel(nextStatus) : ""}» болгох уу?`}
+        description="Захиалагчид мэдэгдэл очно."
+        confirmLabel="Солих"
+        confirmVariant="default"
+        action={changeOrderStatus}
+        fields={{ id: String(order.id), status: nextStatus ?? "" }}
+        open={!!nextStatus}
+        onOpenChange={(open) => !open && setNextStatus(null)}
+      />
+    </div>
   );
 }
