@@ -6,10 +6,11 @@ import { ServicesSection } from "@/features/home/components/services-section";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { WhySection } from "@/features/home/components/why-section";
+import { PATTERNS_OPEN } from "@/lib/site-config";
 import { getPatterns } from "@/server/services/patterns/queries";
 
 export default async function HomePage() {
-  const [latestPattern] = await getPatterns({ sort: "new" });
+  const [latestPattern] = PATTERNS_OPEN ? await getPatterns({ sort: "new" }) : [];
 
   return (
     <>

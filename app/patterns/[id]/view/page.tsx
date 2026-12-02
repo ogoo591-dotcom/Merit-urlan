@@ -4,20 +4,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { ComingSoonPage } from "@/components/layout/coming-soon-page";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { PATTERNS_OPEN } from "@/lib/site-config";
 import { getPattern } from "@/server/services/patterns/queries";
 import { hasPatternAccess } from "@/server/services/purchases/queries";
 
 type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  if (!PATTERNS_OPEN) return { title: "Схем заавар | Merit Urlan" };
   const pattern = await getPattern((await params).id);
   return pattern ? { title: `${pattern.name} — онлайнаар үзэх | Merit Urlan`, robots: { index: false } } : {};
 }
 
 // Худалдаж авсан схемийг сайт дотор үзэх. Файл нь /api/patterns/[id]/download-оос (сервер эрх шалгана) inline ирнэ.
 export default async function PatternViewPage({ params }: Props) {
+  if (!PATTERNS_OPEN) return <ComingSoonPage title="Схем заавар" />;
   const { id } = await params;
   const pattern = await getPattern(id);
   if (!pattern) notFound();

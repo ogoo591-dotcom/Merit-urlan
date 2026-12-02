@@ -2,6 +2,7 @@
 
 import { auth } from "@clerk/nextjs/server";
 
+import { PATTERNS_OPEN } from "@/lib/site-config";
 import { getCourse } from "@/server/services/courses/queries";
 import { hasPendingPayment } from "@/server/services/payments/queries";
 import { createPayment, isValidPaymentCode } from "@/server/services/payments/service";
@@ -32,6 +33,7 @@ export async function purchaseCourse(courseId: string, code: string): Promise<Pu
 // "Төлбөр шилжүүлсэн" дарахад: хүлээгдэж буй төлбөр үүсгэж админд мэдэгдэнэ.
 // Админ баталгаажуулмагц схем нээгдэнэ (service.ts → approvePayment).
 export async function purchasePattern(patternId: string, code: string): Promise<PurchaseResult> {
+  if (!PATTERNS_OPEN) return { ok: false, error: "Схем заавар тун удахгүй нээгдэнэ." };
   const { userId } = await auth();
   if (!userId) return { ok: false, error: "Схем авахын тулд нэвтэрнэ үү." };
   if (!isValidPaymentCode(code)) return { ok: false, error: "Гүйлгээний утга буруу байна. Цонхыг хаагаад дахин оролдоно уу." };
