@@ -12,16 +12,19 @@ export const mdCourse = pgTable(
     title: text().notNull(),
     description: text().notNull().default(""),
     price: integer().notNull(),
-    // media bucket доторх зам: courses/<courseId>/<uuid>.jpg
-    coverImage: text().notNull(),
+    // Хуучин: зураг md_file (COURSE_COVER, COURSE_IMAGE) руу шилжсэн, дараагийн migration-оор устгана.
+    coverImage: text(),
     level: text().$type<CourseLevel>().notNull().default("beginner"),
     totalDuration: text().notNull().default(""),
+    // Төлбөртэй хичээлүүдийн Telegram групп (invite link). Зөвхөн худалдаж авсан хэрэглэгчид олгоно.
+    telegramUrl: text(),
     ...visibility,
     ...timestamps,
   },
   () => [check("md_course_price_check", sql`price >= 0`)],
 ).enableRLS();
 
+// Хуучин: md_file руу шилжсэн, дараагийн migration-оор устгана.
 export const mdCourseImage = pgTable(
   "md_course_image",
   {

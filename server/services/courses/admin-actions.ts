@@ -1,58 +1,104 @@
 "use server";
 
-import { redirect } from "next/navigation";
-
+import { requireAdmin } from "@/server/auth";
 import { runAdminAction, runAdminForm } from "@/server/shared/admin-action";
-import { lines, money, slugify, text } from "@/server/shared/form";
-import { uploadImages } from "@/server/shared/upload";
-import { deleteCourse, saveCourse } from "@/server/services/courses/service";
+import { errorMessage, lines, money, text } from "@/server/shared/form";
+import { deleteCourse, newCourseId, saveCourse, setCourseActive } from "@/server/services/courses/service";
 import { getCourseForAdmin } from "@/server/services/courses/queries";
-import type { Course, CourseLevel } from "@/types/courses";
+import {
+  createImageUploadUrls,
+  findMissingImages,
+  imageContentTypes,
+  imagePathFromUrl,
+  isImagePathIn,
+  removeImages,
+  type ImageContentType,
+  type SignedImageUpload,
+} from "@/server/storage/images";
+import type { Course } from "@/types/courses";
 import type { FormState } from "@/types/forms";
 
-function isVideoUrl(value: string) {
+const maxImages = 6;
+const courseFolder = (id: string) => `courses/${id}`;
+
+const isVideoUrl = (value: string) => /^https?:\/\/\S+$/.test(value);
+const isTelegramUrl = (value: string) => /^https:\/\/(t\.me|telegram\.me)\/\S+$/.test(value);
+
+// Хадгалахын өмнө: сургалтын id-г тодорхойлж, шинэ зураг бүрт media bucket-ийн signed upload URL өгнө.
+export async function prepareCourseImagesAction(input: {
+  originalId?: string;
+  contentTypes: string[];
+}): Promise<{ id: string; uploads: SignedImageUpload[] } | { error: string }> {
+  await requireAdmin();
+  const contentTypes = input.contentTypes.filter((type): type is ImageContentType => type in imageContentTypes);
+  if (!contentTypes.length || contentTypes.length !== input.contentTypes.length || contentTypes.length > maxImages) {
+    return { error: `Зөвхөн JPG, PNG, WEBP зураг, ${maxImages} хүртэл оруулна.` };
+  }
   try {
-    return ["https:", "http:"].includes(new URL(value).protocol);
-  } catch {
-    return false;
+    const id = input.originalId ? (await getCourseForAdmin(input.originalId))?.id : newCourseId();
+    if (!id) return { error: "Сургалт олдсонгүй." };
+    return { id, uploads: await createImageUploadUrls(courseFolder(id), contentTypes) };
+  } catch (error) {
+    return { error: errorMessage(error, "Зураг хуулахад бэлтгэж чадсангүй.") };
   }
 }
 
-function parseLessons(raw: string): Course["lessons"] | null {
-  try {
-    return (JSON.parse(raw) as Array<Record<string, unknown>>).map((lesson, index) => ({
-      id: String(lesson.id || `l${Date.now().toString(36)}${index}`).slice(0, 40),
-      title: String(lesson.title ?? "").trim().slice(0, 160),
-      duration: String(lesson.duration ?? "").trim().slice(0, 30),
-      videoUrl: String(lesson.videoUrl ?? "").trim().slice(0, 500),
-      isFree: Boolean(lesson.isFree),
-    }));
-  } catch {
-    return null;
-  }
+// Засах dialog нээхэд: видео линктэй бүтэн сургалт (зөвхөн админд).
+export async function getCourseFormAction(id: string): Promise<Course | null> {
+  await requireAdmin();
+  return getCourseForAdmin(String(id));
 }
 
+// Хичээлийн мөрүүд: ижил индексээр lessonId / lessonTitle / lessonDuration / lessonVideo / lessonFree / lessonActive.
+function parseLessons(formData: FormData): Course["lessons"] {
+  const all = (name: string) => formData.getAll(name).map(String);
+  const [ids, titles, durations, videos, free, active] = ["lessonId", "lessonTitle", "lessonDuration", "lessonVideo", "lessonFree", "lessonActive"].map(all);
+  return titles.slice(0, 100).map((title, index) => ({
+    id: (ids[index] ?? "").slice(0, 40),
+    title: title.trim().slice(0, 160),
+    duration: (durations[index] ?? "").trim().slice(0, 30),
+    videoUrl: (videos[index] ?? "").trim().slice(0, 500),
+    isFree: free[index] === "1",
+    isActive: active[index] !== "0",
+  }));
+}
+
+// Dialog-оос дуудна: амжилттай бол { ok: true } (dialog хаагдаж, runAdminForm cache шинэчилнэ). keepImages = үлдээх зургийн URL, uploadedImages = дөнгөж upload хийсэн зам.
 export async function saveCourseAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const originalId = text(formData, "originalId", 100) || undefined;
+  // Шинэ сургалтад id-г prepareCourseImagesAction өгнө (нүүр зураг заавал тул үргэлж байна).
+  const id = originalId ?? text(formData, "id", 60);
+  const uploadedRaw = formData.getAll("uploadedImages").map(String);
+  const uploaded = uploadedRaw.filter((path) => isImagePathIn(courseFolder(id), path));
+
   const result = await runAdminForm(async () => {
-    const originalId = text(formData, "originalId", 100) || undefined;
-    const id = originalId ?? slugify(text(formData, "id", 60), "course");
     const title = text(formData, "title", 120);
-    const level = text(formData, "level") as CourseLevel;
     const price = money(formData, "price");
+    const telegramUrl = text(formData, "telegramUrl", 300);
+    const lessons = parseLessons(formData);
 
     if (!title) return "Сургалтын нэрийг оруулна уу.";
-    if (!["beginner", "intermediate", "advanced"].includes(level)) return "Түвшин буруу байна.";
     if (!Number.isFinite(price) || price < 0) return "Үнэ буруу байна.";
-
-    const lessons = parseLessons(text(formData, "lessons", 100_000));
-    if (!lessons) return "Хичээлийн мэдээлэл буруу байна.";
+    if (telegramUrl && !isTelegramUrl(telegramUrl)) return "Telegram линк https://t.me/… хэлбэртэй байна.";
     if (!lessons.length) return "Дор хаяж нэг хичээл нэмнэ үү.";
-    const invalid = lessons.findIndex((lesson) => !lesson.title || !isVideoUrl(lesson.videoUrl));
-    if (invalid !== -1) return `${invalid + 1}-р хичээлийн нэр, видео линкийг (https://...) зөв оруулна уу.`;
+    const invalid = lessons.findIndex((lesson) => !lesson.title || (lesson.isFree && !isVideoUrl(lesson.videoUrl)));
+    if (invalid !== -1) return `${invalid + 1}-р хичээлийн нэр, үнэгүй бол видео линкийг (https://…) оруулна уу.`;
 
-    const [uploadedCover] = await uploadImages([formData.get("cover") ?? ""]);
-    const coverImage = uploadedCover ?? text(formData, "currentCover", 500);
-    if (!coverImage) return "Нүүр зураг оруулна уу.";
+    const existing = originalId ? await getCourseForAdmin(originalId) : null;
+    if (originalId && !existing) return "Сургалт олдсонгүй.";
+    // Үлдээх зураг нь тухайн сургалтынх, шинэ зураг манай өгсөн хавтаст, bucket-д байх ёстой.
+    const kept = formData
+      .getAll("keepImages")
+      .map(String)
+      .filter((url) => existing?.images.includes(url))
+      .map(imagePathFromUrl);
+    if (uploaded.length !== uploadedRaw.length) return "Зургийн мэдээлэл буруу байна. Дахин оролдоно уу.";
+    if ((await findMissingImages(uploaded)).length) return "Зураг бүрэн хуулагдаагүй байна. Дахин оролдоно уу.";
+    // Формын дараалал (cover эхэнд): imageOrder-т URL эсвэл шинэ зургийн индекс (new:0).
+    const order = formData.getAll("imageOrder").map(String);
+    const pick = (entry: string) => (entry.startsWith("new:") ? uploaded[Number(entry.slice(4))] : kept.find((path) => imagePathFromUrl(entry) === path));
+    const images = [...new Set(order.map(pick).filter((path): path is string => !!path))].slice(0, maxImages);
+    if (!images.length) return "Нүүр зураг оруулна уу.";
 
     await saveCourse(
       {
@@ -60,11 +106,11 @@ export async function saveCourseAction(_state: FormState, formData: FormData): P
         title,
         description: text(formData, "description", 2000),
         price,
-        coverImage,
-        // Нэмэлт зургийг админ форм засахгүй тул хуучнаараа үлдээнэ.
-        images: originalId ? (await getCourseForAdmin(originalId))?.images : undefined,
-        level,
+        images,
+        level: existing?.level ?? "beginner",
         totalDuration: text(formData, "totalDuration", 40),
+        telegramUrl,
+        isActive: existing?.isActive ?? true,
         topics: text(formData, "topics")
           .split(",")
           .map((topic) => topic.trim().toLowerCase())
@@ -75,11 +121,16 @@ export async function saveCourseAction(_state: FormState, formData: FormData): P
       originalId,
     );
   });
-  if (result) return result;
-  redirect("/admin/courses?saved=1");
+  // Хадгалагдаагүй бол дөнгөж upload хийсэн зургийг устгана (result нь requireAdmin давсны дараа л ирнэ).
+  if (result?.error) await removeImages(uploaded);
+  return result ?? { ok: true };
+}
+
+export async function setCourseActiveAction(id: string, isActive: boolean) {
+  await runAdminAction(() => setCourseActive(String(id), Boolean(isActive)), "/");
 }
 
 export async function deleteCourseAction(formData: FormData) {
-  await runAdminAction(() => deleteCourse(String(formData.get("id"))), "/");
-  redirect("/admin/courses?deleted=1");
+  const id = String(formData.get("id") ?? "");
+  await runAdminAction(() => (id ? deleteCourse(id) : Promise.resolve()), "/");
 }

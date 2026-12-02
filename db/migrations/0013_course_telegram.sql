@@ -1,0 +1,4 @@
+ALTER TABLE "md_course" ALTER COLUMN "cover_image" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "md_course" ADD COLUMN "telegram_url" text;--> statement-breakpoint
+INSERT INTO "md_file" ("type_id", "course_id", "path", "position") SELECT (SELECT "id" FROM "enum_file_type" WHERE "code" = 'COURSE_COVER'), "id", "cover_image", 0 FROM "md_course" WHERE "cover_image" IS NOT NULL AND "cover_image" <> '' AND NOT EXISTS (SELECT 1 FROM "md_file" "f" WHERE "f"."course_id" = "md_course"."id");--> statement-breakpoint
+INSERT INTO "md_file" ("type_id", "course_id", "path", "position") SELECT (SELECT "id" FROM "enum_file_type" WHERE "code" = 'COURSE_IMAGE'), "ci"."course_id", "ci"."path", "ci"."position" FROM "md_course_image" "ci" WHERE NOT EXISTS (SELECT 1 FROM "md_file" "f" WHERE "f"."course_id" = "ci"."course_id" AND "f"."type_id" = (SELECT "id" FROM "enum_file_type" WHERE "code" = 'COURSE_IMAGE'));

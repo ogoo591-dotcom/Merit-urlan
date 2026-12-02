@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/server/db/client";
 import { rlUserCourse } from "@/server/db/schema";
@@ -20,6 +20,16 @@ export function listUserCourses(filter: { userId?: string } = {}, db: DbExecutor
     .select()
     .from(rlUserCourse)
     .where(filter.userId ? eq(rlUserCourse.userId, filter.userId) : undefined);
+}
+
+// Сургалт бүрийн худалдан авалтын тоо.
+export async function countUserCoursesByCourseIds(ids: string[], db: DbExecutor = getDb()): Promise<Array<{ courseId: string; sold: number }>> {
+  if (ids.length === 0) return [];
+  return db
+    .select({ courseId: rlUserCourse.courseId, sold: count() })
+    .from(rlUserCourse)
+    .where(inArray(rlUserCourse.courseId, ids))
+    .groupBy(rlUserCourse.courseId);
 }
 
 export async function hasUserCourse(userId: string, courseId: string, db: DbExecutor = getDb()): Promise<boolean> {

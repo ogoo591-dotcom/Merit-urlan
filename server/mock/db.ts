@@ -4,7 +4,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import galleryImages from "@/lib/content/gallery-images.json";
-import { mockCourses } from "@/server/mock/courses";
+import { mockCourses, type MockCourse } from "@/server/mock/courses";
 import { mockPatterns } from "@/server/mock/patterns";
 import { mockCatalogVersion, mockProducts } from "@/server/mock/products";
 import type { StoreProduct } from "@/types/catalog";
@@ -24,7 +24,7 @@ export type Db = {
   products: StoreProduct[];
   orders: Order[];
   notifications: AppNotification[];
-  courses: Course[];
+  courses: Array<Omit<Course, "images" | "telegramUrl" | "isActive" | "lessons"> & { coverImage: string; images?: string[]; lessons: MockCourse["lessons"] }>;
   patterns: Pattern[];
   purchases: Purchase[];
   payments: Payment[];
