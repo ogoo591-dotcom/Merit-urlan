@@ -13,7 +13,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ lesson?:
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const course = await getCourse((await params).id);
-  return course ? { title: `${course.title} — хичээл | Merit Urlan` } : {};
+  return course ? { title: `${course.title} — хичээл | Merit Studio` } : {};
 }
 
 // Сайт дээр зөвхөн үнэгүй хичээлүүд. Төлбөртэй хичээлүүд Telegram группт — линк нь зөвхөн худалдаж авсан хэрэглэгчид.

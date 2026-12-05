@@ -14,9 +14,9 @@ import { hasPatternAccess } from "@/server/services/purchases/queries";
 type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  if (!PATTERNS_OPEN) return { title: "Схем заавар | Merit Urlan" };
+  if (!PATTERNS_OPEN) return { title: "Схем заавар | Merit Studio" };
   const pattern = await getPattern((await params).id);
-  return pattern ? { title: `${pattern.name} — онлайнаар үзэх | Merit Urlan`, robots: { index: false } } : {};
+  return pattern ? { title: `${pattern.name} — онлайнаар үзэх | Merit Studio`, robots: { index: false } } : {};
 }
 
 // Худалдаж авсан схемийг сайт дотор үзэх. Файл нь /api/patterns/[id]/download-оос (сервер эрх шалгана) inline ирнэ.

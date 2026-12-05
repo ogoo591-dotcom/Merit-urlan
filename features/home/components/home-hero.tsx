@@ -170,7 +170,7 @@ export function HomeHero() {
             >
               <Image
                 src={heroImage.src}
-                alt="Merit Urlan-ы гараар урласан тоглоомууд"
+                alt="Merit Studio-ийн гараар урласан тоглоомууд"
                 fill
                 priority
                 sizes="(max-width: 1024px) 90vw, 680px"

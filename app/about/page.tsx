@@ -7,8 +7,8 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { WhySection } from "@/features/home/components/why-section";
 
 export const metadata: Metadata = {
-  title: "Бидний тухай | Merit Urlan",
-  description: "Merit урлангийн танилцуулга, түүх болон давуу тал.",
+  title: "Бидний тухай | Merit Studio",
+  description: "Merit Studio-ийн танилцуулга, түүх болон давуу тал.",
 };
 
 // Танилцуулга (#about) → түүх (#story) → давуу тал (#why). Цэсний "Бидний тухай" дэд ангиллууд эдгээр рүү заана.

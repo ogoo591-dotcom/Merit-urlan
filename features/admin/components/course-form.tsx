@@ -247,16 +247,16 @@ export function CourseForm({ course, onSuccess }: { course?: Course; onSuccess: 
                   aria-invalid={!!errors.lessonTitle && !lesson.title}
                   value={lesson.title}
                   onChange={(event) => updateLesson(lesson.key, { title: event.target.value })}
-                  placeholder="Хичээлийн нэр"
-                  className={`${inputClass} mt-0 flex-1`}
+                  placeholder="Хичээлийн нэр, ж: Оосрын суурь нэхэх"
+                  className={cn(inputClass, "mt-0 min-w-0 flex-1")}
                 />
                 <input
                   name="lessonDuration"
                   aria-label="Хугацаа"
                   value={lesson.duration}
                   onChange={(event) => updateLesson(lesson.key, { duration: event.target.value })}
-                  placeholder="12 мин"
-                  className={`${inputClass} mt-0 w-24`}
+                  placeholder="Хугацаа, ж: 12 мин"
+                  className={cn(inputClass, "mt-0 w-36 shrink-0")}
                 />
                 <Button type="button" variant="ghost" size="icon-sm" aria-label="Дээш" disabled={index === 0} onClick={() => moveLesson(index, -1)}>
                   <ArrowUp aria-hidden />
@@ -304,7 +304,7 @@ export function CourseForm({ course, onSuccess }: { course?: Course; onSuccess: 
                     aria-invalid={!!errors.lessonVideo && !lesson.videoUrl}
                     value={lesson.videoUrl}
                     onChange={(event) => updateLesson(lesson.key, { videoUrl: event.target.value })}
-                    placeholder="https://www.youtube.com/watch?v=…"
+                    placeholder="YouTube линк, ж: https://youtu.be/…"
                     className={`${inputClass} mt-0 min-w-[260px] flex-1`}
                   />
                 ) : (

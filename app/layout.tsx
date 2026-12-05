@@ -8,8 +8,8 @@ import "./globals.css";
 const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin", "cyrillic"] });
 
 export const metadata: Metadata = {
-  title: "Merit Urlan",
-  description: "Soft editorial crochet ecommerce and courses from Merit Urlan.",
+  title: "Merit Studio",
+  description: "Soft editorial crochet ecommerce and courses from Merit Studio.",
 };
 
 export default function RootLayout({

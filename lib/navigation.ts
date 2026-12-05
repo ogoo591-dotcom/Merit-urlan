@@ -4,18 +4,15 @@
 import {
   Award,
   BookOpen,
-  CircleHelp,
   Gift,
   GraduationCap,
   Heart,
-  Images,
   Info,
   LifeBuoy,
   MessageCircle,
   Rabbit,
   Scissors,
   ShoppingBag,
-  Phone,
   Spool,
   Sparkles,
   type LucideIcon,
@@ -56,8 +53,9 @@ export type NavSection = {
   href: string;
   icon: LucideIcon;
   description: string;
-  // "cards": картын grid; "courses": бүх сургалтын жагсаалт; "catalog": тухайн төрлийн ангиллын картууд (хоёулаа сервероос уншина).
-  layout: "cards" | "courses" | "catalog";
+  // "cards": картын grid; "courses": бүх сургалтын жагсаалт; "catalog": тухайн төрлийн ангиллын картууд (хоёулаа сервероос уншина);
+  // "link": самбаргүй, drawer-т шууд href руу очно.
+  layout: "cards" | "courses" | "catalog" | "link";
   catalogType?: ProductType;
   cards: NavCard[];
 };
@@ -114,15 +112,9 @@ const allSections: NavSection[] = [
     label: "Бидний тухай",
     href: "/about",
     icon: Info,
-    description: "Merit урлангийн түүх ба бидний тухай",
-    layout: "cards",
-    cards: [
-      { label: "Бидний түүх", href: "/about#story", icon: BookOpen },
-      { label: "Зургийн цомог", href: "/#gallery", icon: Images },
-      { label: "Яагаад Merit урлан", href: "/about#why", icon: Award },
-      { label: "Түгээмэл асуулт", href: "/#faq", icon: CircleHelp },
-      { label: "Холбоо барих", icon: Phone, action: "messenger" },
-    ],
+    description: "Merit Studio-ийн түүх ба бидний тухай",
+    layout: "link",
+    cards: [],
   },
   {
     id: "products",

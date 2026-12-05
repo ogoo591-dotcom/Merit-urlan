@@ -9,16 +9,17 @@ import type { FormEvent } from "react";
 import { AddressFields, readAddressFields } from "@/features/checkout/components/address-fields";
 import { CartLineRow, SelectAllRow } from "@/features/cart/components/cart-lines";
 import { useCart } from "@/features/cart/components/cart-provider";
-import { formatAddress, useDeliveryAddress } from "@/features/checkout/components/delivery-address-provider";
 import { checkCart, placeOrder } from "@/server/services/orders/actions";
+import { saveCheckoutDetails } from "@/server/services/users/actions";
 import { BankTransferDialog } from "@/features/checkout/components/bank-transfer-dialog";
 import { useData } from "@/hooks/use-data";
 import { formatPrice } from "@/lib/format";
 import { cartLineKey, formatOrderAddress, type Order } from "@/types/orders";
 import { newPaymentCode, type PaymentInvoice } from "@/types/payments";
+import type { DeliveryAddress } from "@/types/users";
 
 type Props = {
-  defaults: { name: string; phone: string };
+  defaults: { name: string; phone: string; address: DeliveryAddress | null };
 };
 
 type PendingOrder = Pick<Order, "customer" | "address" | "note">;
@@ -35,7 +36,6 @@ const required = <span className="text-[#a24456]">*</span>;
 export function CheckoutForm({ defaults }: Props) {
   const router = useRouter();
   const { items, selectedItems, ready, removeSelected } = useCart();
-  const { address, saveAddress } = useDeliveryAddress();
   const [step, setStep] = useState<"info" | "payment">("info");
   const [formError, setFormError] = useState<string>();
   const [pending, setPending] = useState<PendingOrder | null>(null);
@@ -74,7 +74,7 @@ export function CheckoutForm({ defaults }: Props) {
       setFormError(needsDelivery ? "Нэр, утас (8+ оронтой), хүргэлтийн хаягаа бүрэн бөглөнө үү." : "Нэр, утсаа (8+ оронтой) бөглөнө үү.");
       return;
     }
-    if (needsDelivery && formData.get("saveAddress")) void saveAddress(deliveryAddress);
+    if (needsDelivery && formData.get("saveAddress")) void saveCheckoutDetails({ phone, address: deliveryAddress });
     setPending({ customer: { name, phone }, address: deliveryAddress, note: String(formData.get("note") ?? "").trim() });
     setStep("payment");
   };
@@ -261,10 +261,10 @@ export function CheckoutForm({ defaults }: Props) {
                   <p className="flex items-center gap-2 text-[12px] font-semibold text-[#2f2420]">
                     <Truck aria-hidden className="h-4 w-4 text-[#a24456]" /> Хүргэлтийн хаяг {required}
                   </p>
-                  <AddressFields key={address ? formatAddress(address) : "empty"} value={pending?.address.detail ? pending.address : address} idPrefix="checkout" />
+                  <AddressFields value={pending?.address.detail ? pending.address : defaults.address} idPrefix="checkout" />
                   <label className="flex items-center gap-2.5 text-[12px] text-[#4a3b35]">
                     <input type="checkbox" name="saveAddress" defaultChecked className="h-4 w-4 accent-[#a24456]" />
-                    Энэ хаягийг дараагийн захиалгад хадгалах
+                    Утас, хаягаа профайлдаа хадгалах
                   </label>
                 </div>
               ) : (

@@ -266,7 +266,7 @@ export function AuthForm({ onSuccess, onGuest, onClose, redirectTo }: AuthFormPr
           }}
           className="mt-4 w-full text-center text-[13px] text-[#8a7b73] hover:text-[#4a3b35]"
         >
-          ← Имэйл солих
+          Имэйл солих
         </button>
       </div>
     );

@@ -1,12 +1,16 @@
-import { currentUser } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 
 import { CheckoutForm } from "@/features/checkout/components/checkout-form";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { getMyProfile } from "@/server/services/users/queries";
+import { profileFullName } from "@/types/users";
 
 export default async function CheckoutPage() {
-  const user = await currentUser();
-  const phone = user?.primaryPhoneNumber?.phoneNumber.replace(/^\+976/, "") ?? "";
+  const { userId } = await auth.protect();
+  // Профайлд хадгалсан утга түрүүлнэ, хоосон бол Clerk-ийнх.
+  const [user, profile] = await Promise.all([currentUser(), getMyProfile(userId)]);
+  const phone = profile.phone || (user?.primaryPhoneNumber?.phoneNumber.replace(/^\+976/, "") ?? "");
 
   return (
     <>
@@ -16,8 +20,9 @@ export default async function CheckoutPage() {
           <h1 className="font-serif text-[40px] text-[#2f2420] lg:text-[48px]">Захиалга</h1>
           <CheckoutForm
             defaults={{
-              name: user?.fullName ?? "",
+              name: profileFullName(profile) || (user?.fullName ?? ""),
               phone,
+              address: profile.address,
             }}
           />
         </div>
