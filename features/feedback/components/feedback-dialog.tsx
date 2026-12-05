@@ -5,7 +5,8 @@ import { useActionState, useEffect, useRef, useState, type ReactNode } from "rea
 
 import { sendFeedback, type FeedbackState } from "@/server/services/feedback/actions";
 import { SubmitButton } from "@/components/common/submit-button";
-import { ADDRESS, BANK, MESSENGER_URL, PHONE } from "@/lib/site-config";
+import { useBankAccount } from "@/components/providers/bank-account-provider";
+import { ADDRESS, MESSENGER_URL, PHONE } from "@/lib/site-config";
 
 const labelClass = "block text-[12px] font-semibold text-[#2f2420]";
 const inputClass =
@@ -128,6 +129,7 @@ function FeedbackForm({ onClose }: { onClose: () => void }) {
 }
 
 export function FeedbackDialog() {
+  const bank = useBankAccount();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -214,9 +216,13 @@ export function FeedbackDialog() {
                 <ContactRow icon={<MapPin aria-hidden className="h-[18px] w-[18px]" />} label="Хаяг">
                   {ADDRESS}
                 </ContactRow>
-                <ContactRow icon={<Landmark aria-hidden className="h-[18px] w-[18px]" />} label="Данс">
-                  {BANK.name} · {BANK.account} · IBAN: {BANK.iban}
-                </ContactRow>
+                {bank ? (
+                  <ContactRow icon={<Landmark aria-hidden className="h-[18px] w-[18px]" />} label="Данс">
+                    {bank.bankName} · {bank.accountNumber} · IBAN: {bank.iban}
+                    <br />
+                    {bank.holderName}
+                  </ContactRow>
+                ) : null}
                 <ContactRow icon={<Clock aria-hidden className="h-[18px] w-[18px]" />} label="Захиалга">
                   Сайтаар 24/7 захиалж болно
                 </ContactRow>

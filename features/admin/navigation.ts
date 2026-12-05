@@ -1,4 +1,4 @@
-import { Banknote, Bell, BookOpen, GraduationCap, LayoutDashboard, Package, ShoppingBag, Spool, Tags, type LucideIcon } from "lucide-react";
+import { Banknote, Bell, BookOpen, GraduationCap, LayoutDashboard, Package, Settings, ShoppingBag, Spool, Tags, type LucideIcon } from "lucide-react";
 
 import { PATTERNS_OPEN } from "@/lib/site-config";
 
@@ -45,6 +45,7 @@ export const adminNavGroups: AdminNavGroup[] = [
 
 export const adminFooterNav: AdminNavItem[] = [
   { href: "/admin/notifications", label: "Мэдэгдэл", icon: Bell, badge: "notifications" },
+  { href: "/admin/settings", label: "Тохиргоо", icon: Settings },
 ];
 
 const basePath = (href: string) => href.split("?")[0];
@@ -70,7 +71,8 @@ export function adminBreadcrumbs(pathname: string, type: string | null): AdminCr
     if (!rest.length) return [...crumbs, { label: item.label }];
 
     const [segment] = rest;
-    const detail = segment === "new" ? (item.newLabel ?? "Шинэ") : item.href === "/admin/orders" ? `#${segment}` : "Засах";
+    const detail =
+      rest.at(-1) === "members" ? "Гишүүд" : segment === "new" ? (item.newLabel ?? "Шинэ") : item.href === "/admin/orders" ? `#${segment}` : "Засах";
     return [...crumbs, { label: item.label, href: item.href }, { label: detail }];
   }
   return [{ label: "Хянах самбар", href: "/admin" }];

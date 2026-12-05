@@ -18,6 +18,8 @@ export const mdCourse = pgTable(
     totalDuration: text().notNull().default(""),
     // Төлбөртэй хичээлүүдийн Telegram групп (invite link). Зөвхөн худалдаж авсан хэрэглэгчид олгоно.
     telegramUrl: text(),
+    // Бот админ болсон channel-ийн ID (-100…). Байвал telegramUrl-ийн оронд хэрэглэгч бүрт нэг удаагийн линк.
+    telegramChatId: text(),
     ...visibility,
     ...timestamps,
   },

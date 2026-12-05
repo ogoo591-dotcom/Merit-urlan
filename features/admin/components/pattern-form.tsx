@@ -2,16 +2,31 @@
 
 import { FileCheck } from "lucide-react";
 import Image from "next/image";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { savePatternAction } from "@/server/services/patterns/admin-actions";
 import type { FormState } from "@/types/forms";
+import { DropdownSelect } from "@/components/common/dropdown-select";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Notice, cardClass, hintClass, inputClass, labelClass, primaryButton } from "@/features/admin/components/ui";
 import type { Pattern } from "@/types/patterns";
 
+const typeOptions = [
+  { value: "toy", label: "Тоглоом" },
+  { value: "clothes", label: "Хувцас" },
+  { value: "home", label: "Гэр ахуй" },
+  { value: "accessory", label: "Аксессуар" },
+];
+const levelOptions = [
+  { value: "beginner", label: "Анхан шат" },
+  { value: "intermediate", label: "Дунд шат" },
+  { value: "advanced", label: "Ахисан шат" },
+];
+
 export function PatternForm({ pattern, materialOptions }: { pattern?: Pattern; materialOptions: Array<{ id: string; name: string }> }) {
   const [state, action] = useActionState<FormState, FormData>(savePatternAction, {});
+  const [type, setType] = useState<string>(pattern?.type ?? "toy");
+  const [level, setLevel] = useState<string>(pattern?.level ?? "beginner");
 
   return (
     <form action={action} className="mt-6 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
@@ -42,23 +57,14 @@ export function PatternForm({ pattern, materialOptions }: { pattern?: Pattern; m
             <input name="price" type="number" min={0} step={500} required defaultValue={pattern?.price ?? 0} className={inputClass} />
             <span className={hintClass}>0 бол үнэгүй: хэн ч нэвтрэлгүй үзэж, татна.</span>
           </label>
-          <label className={labelClass}>
-            Төрөл
-            <select name="type" defaultValue={pattern?.type ?? "toy"} className={inputClass}>
-              <option value="toy">Тоглоом</option>
-              <option value="clothes">Хувцас</option>
-              <option value="home">Гэр ахуй</option>
-              <option value="accessory">Аксессуар</option>
-            </select>
-          </label>
-          <label className={labelClass}>
-            Түвшин
-            <select name="level" defaultValue={pattern?.level ?? "beginner"} className={inputClass}>
-              <option value="beginner">Анхан шат</option>
-              <option value="intermediate">Дунд шат</option>
-              <option value="advanced">Ахисан шат</option>
-            </select>
-          </label>
+          <div className={labelClass}>
+            <span id="pattern-type-label">Төрөл</span>
+            <DropdownSelect name="type" value={type} onChange={setType} options={typeOptions} aria-labelledby="pattern-type-label" className={inputClass} />
+          </div>
+          <div className={labelClass}>
+            <span id="pattern-level-label">Түвшин</span>
+            <DropdownSelect name="level" value={level} onChange={setLevel} options={levelOptions} aria-labelledby="pattern-level-label" className={inputClass} />
+          </div>
           <label className={labelClass}>
             Хэмжээ
             <input name="size" defaultValue={pattern?.size} placeholder="Өндөр ~25 см" className={inputClass} />

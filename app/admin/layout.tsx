@@ -1,10 +1,11 @@
-import { UserButton } from "@clerk/nextjs";
-import { Bell, ExternalLink, Menu, PanelLeft } from "lucide-react";
+import { Bell, ChevronDown, ExternalLink, Menu, PanelLeft } from "lucide-react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { UserAvatar, UserMenu } from "@/components/common/user-menu";
 import { buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -15,7 +16,7 @@ import { getAdminUser } from "@/server/auth";
 import { countUnread } from "@/server/services/notifications/queries";
 import { countPendingPayments } from "@/server/services/payments/queries";
 
-export const metadata: Metadata = { title: "Админ | Merit Urlan" };
+export const metadata: Metadata = { title: "Админ | Merit Studio" };
 
 // Middleware аль хэдийн шалгасан ч layout, хуудас, action бүр дахин шалгана.
 export default async function AdminLayout({ children }: { children: ReactNode }) {
@@ -40,6 +41,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   ]);
   // Sidebar хураасан эсэхийг shadcn sidebar cookie-д хадгалдаг.
   const sidebarOpen = cookieStore.get("sidebar_state")?.value !== "false";
+  const adminName = admin.fullName ?? admin.primaryEmailAddress?.emailAddress ?? "Админ";
 
   return (
     <TooltipProvider>
@@ -53,9 +55,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             <Menu aria-hidden />
             <span className="sr-only">Цэс нээх</span>
           </SidebarTrigger>
-          <Link href="/admin" className="flex items-baseline gap-2">
-            <span className="font-serif text-[18px]">Merit урлан</span>
-            <span className="text-[10px] tracking-[0.2em] text-[#a24456] uppercase">Админ</span>
+          <Link href="/admin" className="flex items-center gap-2">
+            <Image src="/Logo.png" alt="Merit Studio лого" width={64} height={64} className="size-8 rounded-full object-cover" priority />
+            <span className="font-serif text-[18px]">Merit Studio</span>
           </Link>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <Link
@@ -71,14 +73,16 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               ) : null}
             </Link>
             <Link href="/" className={`${buttonVariants({ variant: "ghost", size: "sm" })} hidden font-normal text-[#7a6b63] sm:inline-flex`}>
-              <ExternalLink aria-hidden /> Сайт руу
+              <ExternalLink aria-hidden /> Урлан
             </Link>
-            <div className="flex items-center gap-2 pl-1 text-[12px]">
-              <UserButton />
-              <span className="hidden max-w-40 truncate md:inline">
-                {admin.fullName ?? admin.primaryEmailAddress?.emailAddress ?? "Админ"}
-              </span>
-            </div>
+            <UserMenu
+              name={adminName}
+              triggerClassName="flex h-9 items-center gap-2 rounded-xl px-1.5 pr-2.5 text-[12px] font-semibold text-[#2f2420] hover:bg-[#f7f3ef] focus-visible:ring-2 focus-visible:ring-[#a24456]/30 data-popup-open:bg-[#f7f3ef]"
+            >
+              <UserAvatar name={adminName} imageUrl={admin.hasImage ? admin.imageUrl : null} />
+              <span className="hidden max-w-40 truncate md:inline">{adminName}</span>
+              <ChevronDown aria-hidden className="size-4 text-[#9c8c84]" />
+            </UserMenu>
           </div>
         </header>
 

@@ -32,7 +32,7 @@ export function PatternCard({ pattern, purchased }: { pattern: PatternSummary; p
         <p className="mt-1 text-[11px] text-[#9c8c84]">
           {pattern.typeLabel} · {pattern.levelLabel}
         </p>
-        <p className="mt-2 text-[12px] font-semibold text-[#a24456]">{open ? "Схем үзэх →" : `${formatPatternPrice(pattern.price)} · Төлөөд авах →`}</p>
+        <p className="mt-2 text-[12px] font-semibold text-[#a24456]">{open ? "Схем үзэх" : `${formatPatternPrice(pattern.price)} · Төлөөд авах`}</p>
       </div>
     </Link>
   );

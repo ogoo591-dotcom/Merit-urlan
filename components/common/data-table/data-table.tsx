@@ -28,6 +28,7 @@ export function DataTable<T extends RowData>({
   searchPlaceholder,
   tabs,
   tableClassName,
+  className,
 }: {
   columns: DataTableColumn<T>[];
   data: T[];
@@ -38,6 +39,7 @@ export function DataTable<T extends RowData>({
   searchPlaceholder?: string;
   tabs?: { param: string; label: string; value?: string; options: FilterTab[] };
   tableClassName?: string;
+  className?: string;
 }) {
   const { setParams, isPending } = useTableParams();
   const sorting = useMemo<SortingState>(() => [{ id: query.sort.id, desc: query.sort.desc }], [query.sort.id, query.sort.desc]);
@@ -62,7 +64,7 @@ export function DataTable<T extends RowData>({
   const columnCount = table.getAllLeafColumns().length;
 
   return (
-    <div className="mt-6 space-y-4">
+    <div className={cn("mt-6 space-y-4", className)}>
       {tabs || searchPlaceholder ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           {tabs ? (

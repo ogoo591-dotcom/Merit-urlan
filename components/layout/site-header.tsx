@@ -1,59 +1,21 @@
 "use client";
 
-import { UserButton, useUser } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
 import Image from "next/image";
 import Link from "next/link";
 import { Bell, Heart, Menu, ShieldCheck, ShoppingBag, ShoppingCart, User } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import { UserAvatar, UserMenu } from "@/components/common/user-menu";
 import { AllMenuDrawer } from "@/components/layout/all-menu-drawer";
 import { useAuthModal } from "@/features/auth/components/auth-modal-provider";
 import { CartPopover } from "@/features/cart/components/cart-popover";
 import { useCart } from "@/features/cart/components/cart-provider";
 import { useSaved } from "@/features/saved/components/saved-provider";
-import { storeMeta } from "@/features/catalog/store-paths";
 import { getViewerStatus } from "@/server/services/notifications/actions";
-import { searchCatalog } from "@/server/services/catalog/actions";
-import { formatPrice } from "@/lib/format";
-import type { StoreProduct } from "@/types/catalog";
 import { navSections } from "@/lib/navigation";
-
-function SearchIcon({ className = "h-6 w-6" }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      viewBox="0 0 32 32"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <circle cx="13.25" cy="13.25" r="7.25" stroke="currentColor" strokeWidth="2" />
-      <path
-        d="M18.8 18.8L26 26"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function CloseIcon({ className = "h-8 w-8" }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      viewBox="0 0 32 32"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path d="M8 8L24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M24 8L8 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 // Дээд мөрийн баруун талын дүрс + доорх жижиг текст.
 const headerActionClass =
@@ -71,47 +33,16 @@ function CountBadge({ count }: { count: number }) {
   );
 }
 
-// Enter дарахад эхний илэрцийн төрлийн (бүтээгдэхүүн / материал) жагсаалт руу хайлттайгаар очно.
-function searchPageHref(query: string, results: StoreProduct[]) {
-  return `${storeMeta[results[0]?.type ?? "HANDMADE"].base}?q=${encodeURIComponent(query)}`;
-}
-
 function isActivePath(pathname: string, href: string) {
   const path = href.split(/[?#]/)[0];
   return path !== "/" && (pathname === path || pathname.startsWith(`${path}/`));
 }
 
-function highlightMatch(text: string, query: string) {
-  const trimmedQuery = query.trim();
-
-  if (!trimmedQuery) {
-    return text;
-  }
-
-  const matchIndex = text.toLowerCase().indexOf(trimmedQuery.toLowerCase());
-
-  if (matchIndex === -1) {
-    return text;
-  }
-
-  const before = text.slice(0, matchIndex);
-  const match = text.slice(matchIndex, matchIndex + trimmedQuery.length);
-  const after = text.slice(matchIndex + trimmedQuery.length);
-
-  return (
-    <>
-      {before}
-      <span className="text-[#6e4f45]">{match}</span>
-      {after}
-    </>
-  );
-}
-
 export function SiteHeader() {
-  const router = useRouter();
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { isSignedIn } = useUser();
+  const { isSignedIn, user } = useUser();
+  const userName = user?.fullName ?? user?.primaryEmailAddress?.emailAddress ?? "Хэрэглэгч";
   // Админ эсэх (session token-ий role) болон уншаагүй мэдэгдлийн тоог серверээс авна.
   const [viewer, setViewer] = useState({ isAdmin: false, unread: 0 });
   const isAdmin = isSignedIn ? viewer.isAdmin : false;
@@ -122,9 +53,6 @@ export function SiteHeader() {
   const cartCount = items.reduce((total, item) => total + item.quantity, 0);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<StoreProduct[]>([]);
   const headerRef = useRef<HTMLElement>(null);
 
   // Expose the header height so full-screen sections (the home hero) can fill
@@ -144,7 +72,9 @@ export function SiteHeader() {
     return () => observer.disconnect();
   }, []);
 
-  // Хуудас солигдох, цонх руу буцаж ирэх бүрд болон минут тутам мэдэгдлийн тоог шинэчилнэ.
+  // Header layout-д тул хуудас солигдоход дахин дуудахгүй (server action навигацийг саатуулдаг): нэвтрэхэд, цонх руу
+  // буцаж ирэхэд, минут тутам. Мэдэгдлийн хуудас уншсан болгодог тул тэнд орох бүрд шинэчилнэ.
+  const onNotifications = pathname.startsWith("/account/notifications");
   useEffect(() => {
     if (!isSignedIn) return;
     let alive = true;
@@ -162,39 +92,13 @@ export function SiteHeader() {
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [isSignedIn, pathname]);
-
-  // Бичиж дуусахыг 250мс хүлээгээд хайна.
-  useEffect(() => {
-    const query = searchQuery.trim();
-
-    if (!query) {
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      searchCatalog(query).then((items) => {
-        if (!controller.signal.aborted) setSearchResults(items);
-      });
-    }, 250);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [searchQuery]);
-
-  const closeSearch = () => {
-    setIsSearchOpen(false);
-    setSearchQuery("");
-  };
+  }, [isSignedIn, onNotifications]);
 
   return (
     <>
       <header ref={headerRef} className="sticky top-0 z-40 border-b border-[#eadfd5] bg-[#fcf6f0]">
-        {/* Дээд мөр: лого | хайлт | хаяг + үйлдлүүд */}
-        <div className="mx-auto grid w-full max-w-[1600px] grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6 lg:gap-x-10 lg:px-[60px]">
+        {/* Дээд мөр: лого | үйлдлүүд */}
+        <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-[60px]">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -208,126 +112,35 @@ export function SiteHeader() {
             <Link href="/" className="flex shrink-0 items-center gap-3">
               <Image
                 src="/Logo.png"
-                alt="Merit Urlan Logo"
+                alt="Merit Studio Logo"
                 width={128}
                 height={128}
                 className="h-11 w-11 rounded-full object-cover sm:h-12 sm:w-12"
                 priority
               />
-              <span className="hidden text-[14px] font-semibold text-[#2f2420] sm:block">Merit урлан</span>
+              <span className="hidden text-[14px] font-semibold text-[#2f2420] sm:block">Merit Studio</span>
             </Link>
-          </div>
-
-          <div className="order-last col-span-3 lg:order-none lg:col-span-1">
-            <div className="mx-auto w-full max-w-[760px]">
-          <div
-            className="relative min-w-0 flex-1"
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) {
-                setIsSearchOpen(false);
-              }
-            }}
-          >
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                const query = searchQuery.trim();
-
-                if (query) {
-                  router.push(searchPageHref(query, searchResults));
-                  closeSearch();
-                }
-              }}
-              className="flex items-center gap-3 rounded-full border border-[#e3d6cb] bg-white px-5 py-3 transition focus-within:border-[#a24456] focus-within:shadow-[0_0_0_3px_rgba(162,68,86,0.12)]"
-            >
-              <SearchIcon className="h-6 w-6 shrink-0 text-[#8a7b73]" />
-              <input
-                value={searchQuery}
-                onChange={(event) => {
-                  setSearchQuery(event.target.value);
-                  setIsSearchOpen(true);
-                }}
-                onFocus={() => setIsSearchOpen(true)}
-                placeholder="Тоглоом, утас, материал хайх…"
-                aria-label="Хайх"
-                className="min-w-0 flex-1 bg-transparent text-[12px] text-[#2f2420] outline-none placeholder:text-[#8a7b73]"
-              />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  aria-label="Хайлтын үг арилгах"
-                  onClick={() => setSearchQuery("")}
-                  className="text-[#8a7b73] transition hover:text-[#6e4f45]"
-                >
-                  <CloseIcon className="h-5 w-5" />
-                </button>
-              ) : null}
-            </form>
-
-            {isSearchOpen && searchQuery.trim() ? (
-              <div className="absolute inset-x-0 top-[calc(100%+0.5rem)] z-50 overflow-hidden rounded-xl border border-[#eadfd5] bg-white shadow-[0_24px_60px_-30px_rgba(0,0,0,0.45)]">
-                {searchResults.length > 0 ? (
-                  <>
-                    {searchResults.map((item) => (
-                      <Link
-                        key={item.id}
-                        href={`${storeMeta[item.type].base}/${item.id}`}
-                        onClick={closeSearch}
-                        className="flex items-center gap-4 border-b border-[#f1ebe5] px-4 py-3 transition hover:bg-[#fcf6f0]"
-                      >
-                        <Image
-                          src={item.images[0]}
-                          alt=""
-                          width={56}
-                          height={56}
-                          className="h-14 w-14 shrink-0 rounded-lg bg-[#f2f2f2] object-cover"
-                        />
-                        <div className="min-w-0">
-                          <p className="line-clamp-1 text-[11px] font-semibold text-[#2f2420]">
-                            {highlightMatch(item.name, searchQuery)}
-                          </p>
-                          <p className="mt-0.5 text-[10px] font-medium text-[#6e4f45]">{formatPrice(item.price)}</p>
-                        </div>
-                      </Link>
-                    ))}
-                    <Link
-                      href={searchPageHref(searchQuery.trim(), searchResults)}
-                      onClick={closeSearch}
-                      className="block px-4 py-3 text-center text-[11px] font-medium text-[#6e4f45] transition hover:bg-[#fcf6f0]"
-                    >
-                      «{searchQuery.trim()}» бүгдийг харах
-                    </Link>
-                  </>
-                ) : (
-                  <p className="px-4 py-6 text-center text-[11px] text-[#8a7b73]">
-                    «{searchQuery.trim()}» олдсонгүй
-                  </p>
-                )}
-              </div>
-            ) : null}
-          </div>
-            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 sm:gap-4">
             {isSignedIn ? (
-              <div className={headerActionClass}>
-                <UserButton>
-                  <UserButton.MenuItems>
-                    <UserButton.Link label="Миний захиалгууд" labelIcon={<ShoppingBag className="h-4 w-4" />} href="/account/orders" />
-                    <UserButton.Link label="Мэдэгдэл" labelIcon={<Bell className="h-4 w-4" />} href={isAdmin ? "/admin/notifications" : "/account/notifications"} />
-                    {isAdmin ? (
-                      <UserButton.Link label="Админ самбар" labelIcon={<ShieldCheck className="h-4 w-4" />} href="/admin" />
-                    ) : null}
-                  </UserButton.MenuItems>
-                </UserButton>
+              <UserMenu
+                name={userName}
+                triggerClassName={headerActionClass}
+                links={[
+                  { href: "/account/orders", label: "Миний захиалгууд", icon: <ShoppingBag aria-hidden /> },
+                  { href: isAdmin ? "/admin/notifications" : "/account/notifications", label: "Мэдэгдэл", icon: <Bell aria-hidden />, count: unread },
+                  ...(isAdmin ? [{ href: "/admin", label: "Админ самбар", icon: <ShieldCheck aria-hidden /> }] : []),
+                ]}
+              >
+                <UserAvatar name={userName} imageUrl={user?.hasImage ? user.imageUrl : null} className="size-6 text-[10px]" />
                 {unread > 0 ? (
                   <span aria-label={`${unread} уншаагүй мэдэгдэл`}>
                     <CountBadge count={unread} />
                   </span>
                 ) : null}
                 <ActionLabel>Профайл</ActionLabel>
-              </div>
+              </UserMenu>
             ) : (
               <button type="button" onClick={() => openAuth()} className={headerActionClass}>
                 <User aria-hidden className="h-6 w-6" strokeWidth={1.7} />
@@ -358,18 +171,9 @@ export function SiteHeader() {
           </div>
         </div>
 
-        {/* Хоёрдугаар мөр: "☰ Бүгд" + үндсэн хэсгүүд. Утсан дээр нуугдаж, дээд мөрийн ☰ товч үлдэнэ. */}
+        {/* Хоёрдугаар мөр: үндсэн хэсгүүд. Утсан дээр нуугдаж, дээд мөрийн ☰ товч (drawer) үлдэнэ. */}
         <div className="hidden border-t border-[#eadfd5] bg-[#f3eeea] md:block">
           <nav aria-label="Үндсэн цэс" className="mx-auto flex w-full max-w-[1600px] items-center gap-1 px-6 py-2 lg:px-[60px]">
-            <button
-              type="button"
-              onClick={() => setIsMenuOpen(true)}
-              aria-expanded={isMenuOpen}
-              className="mr-3 flex items-center gap-2 rounded-lg bg-[#a24456] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-[#8a3748]"
-            >
-              <Menu aria-hidden className="h-4 w-4" strokeWidth={2} />
-              Бүгд
-            </button>
             {navSections.map((section) => (
               <Link
                 key={section.id}

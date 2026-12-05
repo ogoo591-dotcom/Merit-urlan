@@ -1,7 +1,7 @@
 "use client";
 
 import { useUser } from "@clerk/nextjs";
-import { ChevronLeft, ChevronRight, Gift, Loader2, LogIn, PlayCircle, User, X } from "lucide-react";
+import { ChevronRight, Gift, Loader2, LogIn, PlayCircle, User, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -19,13 +19,13 @@ import { catalogCards, navSections, utilityLinks, type NavCard } from "@/lib/nav
 const focusableSelector = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // "☰ Бүгд" товчоор нээгдэх зүүн drawer. Зүүн баганад 5 хэсэг, баруун самбарт сонгосон хэсгийн дэд ангилал.
-// Утсан дээр бүтэн дэлгэцээр гарч, дэд ангилал руу ороход "‹ Буцах" товч гарна.
+// Утсан дээр бүтэн дэлгэцээр гарч, дэд ангилал руу ороход "Буцах" товч гарна.
 export function AllMenuDrawer({ onClose }: { onClose: () => void }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const { isSignedIn } = useUser();
   const { openAuth } = useAuthModal();
   const dialogRef = useRef<HTMLDivElement>(null);
-  const sectionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const sectionRefs = useRef<Array<HTMLElement | null>>([]);
   const panelRef = useRef<HTMLDivElement>(null);
   const active = navSections.find((section) => section.id === activeId) ?? null;
   const [messengerOpen, setMessengerOpen] = useState(false);
@@ -116,7 +116,7 @@ export function AllMenuDrawer({ onClose }: { onClose: () => void }) {
         event.preventDefault();
         const next = (sectionIndex + (event.key === "ArrowDown" ? 1 : -1) + navSections.length) % navSections.length;
         sectionRefs.current[next]?.focus();
-      } else if (event.key === "ArrowRight") {
+      } else if (event.key === "ArrowRight" && navSections[sectionIndex].layout !== "link") {
         event.preventDefault();
         openSection(navSections[sectionIndex].id, true);
       }
@@ -147,14 +147,32 @@ export function AllMenuDrawer({ onClose }: { onClose: () => void }) {
           className={`h-full w-full flex-col overflow-y-auto bg-white sm:flex sm:w-[320px] ${active ? "hidden" : "flex"}`}
         >
           <div className="flex items-center gap-3 border-b border-[#f1ebe5] px-6 py-5">
-            <Image src="/Logo.png" alt="" width={80} height={80} className="h-10 w-10 rounded-full" />
-            <span className="text-[13px] font-semibold text-[#2f2420]">Merit урлан</span>
+            <Image src="/Logo.png" alt="" width={128} height={128} priority className="h-10 w-10 rounded-full object-cover" />
+            <span className="text-[13px] font-semibold text-[#2f2420]">Merit Studio</span>
           </div>
 
           <ul className="px-3 py-3">
             {navSections.map((section, index) => {
               const Icon = section.icon;
               const selected = section.id === activeId;
+              if (section.layout === "link") {
+                return (
+                  <li key={section.id}>
+                    <Link
+                      ref={(node) => {
+                        sectionRefs.current[index] = node;
+                      }}
+                      href={section.href}
+                      onClick={onClose}
+                      onMouseEnter={() => setActiveId(null)}
+                      className="flex w-full items-center gap-4 rounded-xl px-4 py-3.5 text-left text-[13px] font-semibold text-[#2f2420] transition hover:bg-[#faf6f3]"
+                    >
+                      <Icon aria-hidden className="h-5 w-5 shrink-0" strokeWidth={1.7} />
+                      <span className="flex-1">{section.label}</span>
+                    </Link>
+                  </li>
+                );
+              }
               return (
                 <li key={section.id}>
                   <button
@@ -233,9 +251,8 @@ export function AllMenuDrawer({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={backToSections}
-                className="mb-4 inline-flex items-center gap-1 text-[12px] font-medium text-[#7a6b63] transition hover:text-[#a24456] sm:hidden"
+                className="mb-4 inline-flex items-center rounded-full border border-[#e3d6cb] bg-white px-4 py-2 text-[12px] font-semibold text-[#2f2420] transition hover:border-[#a24456] hover:text-[#a24456] sm:hidden"
               >
-                <ChevronLeft aria-hidden className="h-4 w-4" />
                 Буцах
               </button>
               <div className="flex items-start justify-between gap-4 pr-12 sm:pr-0">

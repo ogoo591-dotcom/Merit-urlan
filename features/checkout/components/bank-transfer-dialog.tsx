@@ -4,8 +4,8 @@ import { Check, Clock, Copy, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { formatPrice } from "@/lib/format";
+import { useBankAccount } from "@/components/providers/bank-account-provider";
 import type { PaymentInvoice } from "@/types/payments";
-import { BANK } from "@/lib/site-config";
 
 // Дансаар шилжүүлэх цонх (урсгал: types/payments.ts).
 // 1-р алхам: данс, дүн, гүйлгээний утга → "Төлбөр шилжүүлсэн". 2-р алхам (done): "Шалгагдаж байна".
@@ -26,6 +26,7 @@ export function BankTransferDialog({
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const bank = useBankAccount();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !submitting) onClose();
@@ -71,28 +72,37 @@ export function BankTransferDialog({
             <h2 className="mt-2 text-[16px] font-semibold text-[#2f2420]">Төлбөр төлөх</h2>
             <p className="mt-1 text-[26px] font-bold text-[#2f2420]">{formatPrice(invoice.amount)}</p>
 
-            <dl className="mt-5 divide-y divide-[#f1ebe5] rounded-2xl border border-[#efe4da] text-[12px]">
-              <Row label="Банк" value={BANK.name} />
-              <Row label="Дансны дугаар" value={BANK.account} copy />
-              <Row label="IBAN" value={BANK.iban} copy />
-              <Row label="Дүн" value={String(invoice.amount)} display={formatPrice(invoice.amount)} copy />
-              <Row label="Гүйлгээний утга" value={invoice.code} copy highlight />
-            </dl>
+            {bank ? (
+              <>
+                <dl className="mt-5 divide-y divide-[#f1ebe5] rounded-2xl border border-[#efe4da] text-[12px]">
+                  <Row label="Банк" value={bank.bankName} />
+                  <Row label="Хүлээн авагч" value={bank.holderName} />
+                  <Row label="Дансны дугаар" value={bank.accountNumber} copy />
+                  <Row label="IBAN" value={bank.iban} copy />
+                  <Row label="Дүн" value={String(invoice.amount)} display={formatPrice(invoice.amount)} copy />
+                  <Row label="Гүйлгээний утга" value={invoice.code} copy highlight />
+                </dl>
 
-            <ol className="mt-4 list-decimal space-y-1 pl-5 text-[11px] leading-relaxed text-[#7a6b63]">
-              <li>Дээрх данс руу яг энэ дүнг шилжүүлнэ.</li>
-              <li>
-                Гүйлгээний утгад <b className="text-[#2f2420]">{invoice.code}</b> гэж заавал бичнэ.
-              </li>
-              <li>Шилжүүлсний дараа доорх товчийг дарна. Админ шалгаад баталгаажуулна.</li>
-            </ol>
+                <ol className="mt-4 list-decimal space-y-1 pl-5 text-[11px] leading-relaxed text-[#7a6b63]">
+                  <li>Дээрх данс руу яг энэ дүнг шилжүүлнэ.</li>
+                  <li>
+                    Гүйлгээний утгад <b className="text-[#2f2420]">{invoice.code}</b> гэж заавал бичнэ.
+                  </li>
+                  <li>Шилжүүлсний дараа доорх товчийг дарна. Админ шалгаад баталгаажуулна.</li>
+                </ol>
+              </>
+            ) : (
+              <p className="mt-5 rounded-xl bg-[#fbeaea] px-4 py-3 text-[12px] text-[#a33a3a]">
+                Төлбөр хүлээн авах данс тохируулагдаагүй байна. Бидэнтэй холбогдоно уу.
+              </p>
+            )}
 
             {error ? <p className="mt-4 rounded-xl bg-[#fbeaea] px-4 py-3 text-[12px] text-[#a33a3a]">{error}</p> : null}
 
             <button
               type="button"
               onClick={onConfirm}
-              disabled={submitting}
+              disabled={submitting || !bank}
               className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#a24456] px-6 py-4 text-[13px] font-semibold text-white transition hover:bg-[#8a3748] disabled:opacity-70"
             >
               {submitting ? <Loader2 aria-hidden className="h-5 w-5 animate-spin" /> : null}

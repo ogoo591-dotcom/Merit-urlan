@@ -3,8 +3,11 @@ import "server-only";
 import { clerkClient } from "@clerk/nextjs/server";
 import type { WebhookEvent } from "@clerk/nextjs/webhooks";
 
+import { transaction, type DbExecutor } from "@/server/repository/transaction";
+import * as addressRepo from "@/server/repository/user/address";
+import * as personRepo from "@/server/repository/user/person";
 import * as userRepo from "@/server/repository/user/user";
-import type { DbExecutor } from "@/server/repository/transaction";
+import type { DeliveryAddress } from "@/types/users";
 
 type ClerkUserJSON = Extract<WebhookEvent, { type: "user.created" | "user.updated" }>["data"];
 
@@ -56,4 +59,31 @@ export async function setUserActive(userId: string, isActive: boolean) {
   const clerk = await clerkClient();
   await (isActive ? clerk.users.unbanUser(userId) : clerk.users.banUser(userId));
   await userRepo.setUserActive(userId, isActive);
+}
+
+// md_person нь md_user-ээс хамаарна: webhook хоцорсон бол Clerk-ээс татаж үүсгэнэ (transaction-оос гадна).
+async function ensureUserRow(userId: string) {
+  if (!(await userRepo.findUserById(userId))) await syncUser(userId);
+}
+
+// /account/profile: хувийн мэдээлэл + үндсэн хаяг нэг transaction-д. Хаяг null бол үндсэн хаягийг устгана.
+export async function saveProfile(
+  userId: string,
+  input: { lastName: string; firstName: string; phone: string; address: DeliveryAddress | null },
+) {
+  await ensureUserRow(userId);
+  await transaction(async (tx) => {
+    const person = await personRepo.upsertPerson(userId, { lastName: input.lastName, firstName: input.firstName, phone: input.phone }, tx);
+    if (input.address) await addressRepo.saveDefaultAddress(person.id, input.address, tx);
+    else await addressRepo.deleteDefaultAddress(person.id, tx);
+  });
+}
+
+// Checkout-ийн «профайлд хадгалах»: утас ба хүргэлтийн хаяг.
+export async function saveDeliveryDetails(userId: string, input: { phone: string; address: DeliveryAddress }) {
+  await ensureUserRow(userId);
+  await transaction(async (tx) => {
+    const person = await personRepo.upsertPerson(userId, { phone: input.phone }, tx);
+    await addressRepo.saveDefaultAddress(person.id, input.address, tx);
+  });
 }

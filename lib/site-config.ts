@@ -7,12 +7,5 @@ export const MESSENGER_URL = "https://m.me/XXXX";
 export const PHONE = { display: "9995 9939", tel: "+97699959939" };
 export const ADDRESS = "Улаанбаатар хот, Баянгол дүүрэг, 4-р хороо";
 
-// Шилжүүлгээр төлөх данс.
-export const BANK = {
-  name: "Хаан банк",
-  iban: "36000500",
-  account: "5544067629",
-};
-
 // Схем заавар launch-д хаалттай: хуудсууд «Тун удахгүй», цэснээс нуугдана, татах/худалдан авах хаалттай. true болгоход нээгдэнэ.
 export const PATTERNS_OPEN = false;

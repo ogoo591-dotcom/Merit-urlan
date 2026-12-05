@@ -1,6 +1,7 @@
 import "server-only";
 
 import { formatPrice } from "@/lib/format";
+import * as bankAccountRepo from "@/server/repository/finance/bank-account";
 import * as paymentRepo from "@/server/repository/finance/payment";
 import * as paymentCourseRepo from "@/server/repository/finance/payment-course";
 import * as paymentPatternRepo from "@/server/repository/finance/payment-pattern";
@@ -39,11 +40,14 @@ async function recordPayment(input: PaymentInput, tx: DbExecutor) {
   if (await paymentRepo.paymentCodeExists(input.code, tx)) {
     throw new Error("Энэ гүйлгээний утга аль хэдийн бүртгэгдсэн байна. Дахин оролдоно уу.");
   }
+  const bankAccount = await bankAccountRepo.findActiveBankAccount(tx);
+  if (!bankAccount) throw new Error("Төлбөр хүлээн авах данс тохируулагдаагүй байна. Бидэнтэй холбогдоно уу.");
   const payment = await paymentRepo.insertPayment(
     {
       code: input.code,
       userId: input.userId,
       orderId: input.orderId ?? null,
+      bankAccountId: bankAccount.id,
       amount: input.amount,
       summary: input.summary,
       customerName: input.customer?.name ?? null,

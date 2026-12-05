@@ -1,10 +1,6 @@
 "use server";
 
-import { getStoreCategories, searchProducts } from "@/server/services/catalog/queries";
-
-export async function searchCatalog(query: string) {
-  return searchProducts(String(query));
-}
+import { getStoreCategories } from "@/server/services/catalog/queries";
 
 // «☰ Бүгд» drawer-ийн ангиллын картууд (нийтийн, зөвхөн идэвхтэй ангилал).
 export async function getDrawerCategories() {

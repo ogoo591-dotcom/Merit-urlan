@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { ADDRESS, BANK, MESSENGER_URL, PHONE } from "@/lib/site-config";
+import { ADDRESS, MESSENGER_URL, PHONE } from "@/lib/site-config";
+import { getBankAccount } from "@/server/services/settings/queries";
 
 const quickLinks = [
   { href: "/", label: "Нүүр" },
@@ -93,18 +94,19 @@ function ContactItem({ icon, label, children }: { icon: React.ReactNode; label: 
 }
 
 // Хуудас бүрийн доор байдаг тул цэсний "Холбоо барих" (#contact) аль ч хуудаснаас энд хүрнэ.
-export function SiteFooter() {
+export async function SiteFooter() {
+  const bank = await getBankAccount();
   return (
     <footer id="contact" className="bg-[#3d302c] text-[#b8aaa2]">
       <div className="mx-auto w-full max-w-[1600px] px-6 pb-8 pt-16 lg:px-[144px] lg:pt-20">
         <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-[1.5fr_0.9fr_1.1fr_0.9fr] lg:gap-16">
           <div>
             <Link href="/" className="inline-flex items-center gap-4">
-              <Image src="/Logo.png" alt="Merit урлан лого" width={112} height={112} className="h-14 w-14 rounded-full" />
-              <span className="text-[14px] font-semibold text-white">Merit урлан</span>
+              <Image src="/Logo.png" alt="Merit Studio лого" width={112} height={112} className="h-14 w-14 rounded-full" />
+              <span className="text-[14px] font-semibold text-white">Merit Studio</span>
             </Link>
             <p className="mt-7 max-w-[440px] text-[12px] leading-[2]">
-              Merit урлан нь гараар нэхсэн чихмэл тоглоом, бэлэг дурсгалын бүтээл урлаж, гар урлалд дуртай хүн
+              Merit Studio нь гараар нэхсэн чихмэл тоглоом, бэлэг дурсгалын бүтээл урлаж, гар урлалд дуртай хүн
               бүрт чанартай утас, туслах материал болон алхамчилсан сургалтыг нэг дороос хүргэдэг Монгол брэнд юм.
             </p>
           </div>
@@ -131,11 +133,15 @@ export function SiteFooter() {
               <ContactItem icon={<PinIcon />} label="Хаяг">
                 {ADDRESS}
               </ContactItem>
-              <ContactItem icon={<BankIcon />} label="Данс">
-                {BANK.name} · {BANK.account}
-                <br />
-                IBAN: {BANK.iban}
-              </ContactItem>
+              {bank ? (
+                <ContactItem icon={<BankIcon />} label="Данс">
+                  {bank.bankName} · {bank.accountNumber}
+                  <br />
+                  IBAN: {bank.iban}
+                  <br />
+                  {bank.holderName}
+                </ContactItem>
+              ) : null}
               <ContactItem icon={<ClockIcon />} label="Захиалга">
                 Сайтаар 24/7 захиалж болно. Messenger-ээр асуултад тань хариулна.
               </ContactItem>
@@ -162,7 +168,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-16 flex flex-col gap-3 border-t border-white/10 pt-7 text-[11px] text-[#9c8c84] md:flex-row md:items-center md:justify-between">
-          <p>© {new Date().getFullYear()} Merit урлан. Бүх эрх хуулиар хамгаалагдсан.</p>
+          <p>© {new Date().getFullYear()} Merit Studio. Бүх эрх хуулиар хамгаалагдсан.</p>
           <p>Гараар, хайраар, сэтгэлээ шингээн Монголд урлав.</p>
         </div>
       </div>

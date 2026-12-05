@@ -36,14 +36,14 @@ export function AboutSection({ headingLevel = "h2" }: { headingLevel?: "h1" | "h
               <Image src={aboutImage} alt="" aria-hidden fill sizes="10vw" className="scale-110 object-cover opacity-70 blur-2xl" />
               <Image
                 src={aboutImage}
-                alt="Merit Urlan-ы гараар урласан Piggy & Cow тоглоом"
+                alt="Merit Studio-ийн гараар урласан Piggy & Cow тоглоом"
                 fill
                 sizes="(max-width: 1024px) 90vw, 720px"
                 className="object-contain"
               />
             </div>
             <span className="absolute bottom-16 left-6 rounded-full bg-[#2f2420]/75 px-5 py-2.5 text-[11px] text-white backdrop-blur">
-              Merit урлан · Улаанбаатар
+              Merit Studio · Улаанбаатар
             </span>
 
             <div className="absolute -right-4 bottom-0 w-[min(20rem,80%)] rounded-2xl border border-[#efe4da] bg-[#fdf8f3] p-7 shadow-[0_24px_50px_-28px_rgba(70,45,35,0.45)] lg:-right-10">
@@ -59,7 +59,7 @@ export function AboutSection({ headingLevel = "h2" }: { headingLevel?: "h1" | "h
           <div>
             <p className={eyebrowClass}>Танилцуулга</p>
             <h3 className="mt-3 text-[12px] font-semibold leading-[1.5]">
-              Merit урлан нь гараар нэхсэн тоглоом, нэхмэлийн материал болон сургалтыг гар
+              Merit Studio нь гараар нэхсэн тоглоом, нэхмэлийн материал болон сургалтыг гар
               урлалд дуртай хүн бүрт хүргэдэг.
             </h3>
             <p className="mt-4 text-[12px] leading-[2.1] text-[#7a6b63]">

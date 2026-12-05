@@ -31,7 +31,7 @@ function ArrowIcon({ direction }: { direction: "left" | "right" }) {
   );
 }
 
-const altText = (index: number) => `Merit урлангийн бүтээл ${index + 1}`;
+const altText = (index: number) => `Merit Studio-ийн бүтээл ${index + 1}`;
 
 export function GalleryGrid({ images }: { images: GalleryImage[] }) {
   const [active, setActive] = useState<number | null>(null);

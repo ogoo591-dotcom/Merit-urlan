@@ -16,6 +16,11 @@ export async function upsertUser(row: Omit<NewUser, "isActive">, db: DbExecutor 
   return user;
 }
 
+export async function findUserById(id: string, db: DbExecutor = getDb()): Promise<User | null> {
+  const [user] = await db.select().from(mdUser).where(eq(mdUser.id, id)).limit(1);
+  return user ?? null;
+}
+
 export function listUsersByIds(ids: string[], db: DbExecutor = getDb()): Promise<User[]> {
   if (ids.length === 0) return Promise.resolve([]);
   return db.select().from(mdUser).where(inArray(mdUser.id, ids));
