@@ -70,7 +70,8 @@ export function adminBreadcrumbs(pathname: string, type: string | null): AdminCr
     if (!rest.length) return [...crumbs, { label: item.label }];
 
     const [segment] = rest;
-    const detail = segment === "new" ? (item.newLabel ?? "Шинэ") : item.href === "/admin/orders" ? `#${segment}` : "Засах";
+    const detail =
+      rest.at(-1) === "members" ? "Гишүүд" : segment === "new" ? (item.newLabel ?? "Шинэ") : item.href === "/admin/orders" ? `#${segment}` : "Засах";
     return [...crumbs, { label: item.label, href: item.href }, { label: detail }];
   }
   return [{ label: "Хянах самбар", href: "/admin" }];

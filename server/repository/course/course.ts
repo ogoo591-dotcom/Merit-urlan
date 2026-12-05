@@ -56,6 +56,12 @@ export async function findAdminCourse(id: string, db: DbExecutor = getDb()): Pro
   return row ?? null;
 }
 
+// Telegram webhook: бот-горимтой channel эсэх (устгагдаагүй сургалтад холбогдсон).
+export async function findCourseByTelegramChatId(chatId: string, db: DbExecutor = getDb()): Promise<Course | null> {
+  const [row] = await db.select().from(mdCourse).where(and(eq(mdCourse.telegramChatId, chatId), notDeleted)).limit(1);
+  return row ?? null;
+}
+
 export async function courseIdExists(id: string, db: DbExecutor = getDb()): Promise<boolean> {
   return (await db.$count(mdCourse, eq(mdCourse.id, id))) > 0;
 }

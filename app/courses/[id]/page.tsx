@@ -9,7 +9,7 @@ import { TelegramJoin } from "@/features/courses/components/telegram-join";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { formatCoursePrice, telegramLessonCount } from "@/types/courses";
-import { getCourse, getCourseTelegramLink } from "@/server/services/courses/queries";
+import { getCourse, getCourseTelegramAccess } from "@/server/services/courses/queries";
 import { hasPendingPayment } from "@/server/services/payments/queries";
 import { hasAccess } from "@/server/services/purchases/queries";
 
@@ -29,7 +29,7 @@ export default async function CourseDetailPage({ params }: Props) {
   const paymentPending = !owned && (await hasPendingPayment(userId, "course", course.id));
   const firstFree = course.lessons[0];
   const telegramLessons = telegramLessonCount(course);
-  const telegramUrl = owned ? await getCourseTelegramLink(course.id, userId) : null;
+  const telegramAccess = owned ? await getCourseTelegramAccess(course.id, userId) : null;
   const perks = [
     `${course.lessonCount} видео хичээл, нийт ${course.totalDuration}`,
     "Эхнээс нь дуустал алхам алхмаар заасан",
@@ -74,7 +74,7 @@ export default async function CourseDetailPage({ params }: Props) {
                 <p className="mb-4 inline-flex items-center gap-2 text-[12px] font-semibold text-[#1f7a3d]">
                   <BadgeCheck aria-hidden className="h-4 w-4" /> Та энэ сургалтыг авсан
                 </p>
-                {telegramLessons ? <TelegramJoin url={telegramUrl} /> : null}
+                {telegramLessons ? <TelegramJoin access={telegramAccess} /> : null}
               </div>
             ) : (
               <div className="mt-8 space-y-4">

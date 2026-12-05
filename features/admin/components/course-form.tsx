@@ -9,6 +9,7 @@ import { FormSubmitButton } from "@/components/common/form-submit-button";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Notice, StatusPill, dialogFooterClass, hintClass, inputClass, labelClass } from "@/features/admin/components/ui";
+import { TelegramChannelField } from "@/features/admin/components/telegram-channel-field";
 import { resizeImage, uploadToSignedUrl } from "@/features/admin/image-upload";
 import { useFormValidation } from "@/hooks/use-form-validation";
 import { cn } from "@/lib/utils";
@@ -139,8 +140,9 @@ export function CourseForm({ course, onSuccess }: { course?: Course; onSuccess: 
               <input name="totalDuration" defaultValue={course?.totalDuration} placeholder="1 цаг 30 мин" className={inputClass} />
             </label>
           </div>
+          <TelegramChannelField defaultValue={course?.telegramChatId} />
           <label className={labelClass}>
-            Telegram групп
+            Telegram линк (channel ID-гүй үед)
             <input
               name="telegramUrl"
               type="url"
@@ -154,10 +156,6 @@ export function CourseForm({ course, onSuccess }: { course?: Course; onSuccess: 
           <label className={labelClass}>
             Юу сурах вэ (мөр бүрт нэг)
             <textarea name="outcomes" rows={4} defaultValue={course?.outcomes.join("\n")} className={inputClass} />
-          </label>
-          <label className={labelClass}>
-            Сэдэв (таслалаар)
-            <input name="topics" defaultValue={course?.topics.join(", ")} placeholder="amigurumi, kids" className={inputClass} />
           </label>
         </div>
 

@@ -33,6 +33,7 @@ server/              BACKEND бүхэлдээ (файл бүр "server-only"; ac
                        Кодын тогтмол утга (enum_-ийн code, CHECK-тэй text багана) ҮРГЭЛЖ ТОМ үсэг + доогуур зураас
                        (HANDMADE, PRODUCT_IMAGE, READY, MADE_TO_ORDER) — жижиг үсгээр бичихгүй.
   payment-provider/  mock | qpay (QPay v2 invoice хэлбэртэй)
+  telegram/          Bot API client (fetch): нэг удаагийн линк, ban/unban, channel шалгах. Webhook: app/api/telegram/webhook
   storage/           Supabase Storage: client.ts, images.ts (media bucket, public), pattern-files.ts (private bucket). Видео → Bunny Stream
                        Бүтэц: media/products/{productId}/{uuid}.webp, media/courses/{id}/{uuid}.webp, media/patterns/{id}/cover/…,
                        private/patterns/{id}/{uuid}.pdf. DB-д bucket доторх зам, уншихдаа publicImageUrl → URL ("/…" = public/ хуучин зураг).
@@ -53,7 +54,7 @@ components/          дундын UI: ui/ (ЗӨВХӨН shadcn — npx shadcn ad
                      service getAdminX(query) → repository listXPage (sort whitelist, likeContains, limit/offset + $count) →
                      features/admin/components/x-table.tsx ("use client", багана). Төлөв бүгд URL-д (page, size, sort, q + таб).
 hooks/               дундын client hook
-lib/                 client + server дундын туслахууд: format, redirect, site-config, navigation, content/, progress, local-store
+lib/                 client + server дундын туслахууд: format, redirect, site-config, navigation, content/, local-store
 db/migrations/       drizzle-kit-ийн гаралт (db:generate → db:migrate). Storage bucket-ийн SQL ч энд (custom migration)
 scripts/             db-check.ts, db-seed.ts (mock → DB)
 ```
@@ -177,9 +178,13 @@ Drawer-ийн карт: гарчиг дээр дарахад тухайн анг
 3. Сургалт (/courses) — ангилалгүй, түвшингүй (анхан/дунд/ахисан гэж ангилахгүй). 3 сургалтын багц (server/mock/courses.ts):
    Хүүхдийн багц (kids-set), Шинэ жилийн багц (new-year-set), Ороолт малгайны багц (scarf-hat-set). Drawer-т бүх сургалт жагсаалтаар (нүүр зураг, нэр, хичээлийн тоо, үнэ, "1-р хичээл үнэгүй"),
    өгөгдлийг server/services/courses/actions.ts → getDrawerCourses() server action-оор уншина. /courses хуудасны зүүн самбарт "Ангиллууд" нь 3 багцын нэр (?package=<id>), түвшний шүүлтүүргүй.
-   Сайт дээр зөвхөн үнэгүй хичээл (видео). Төлбөртэй хичээлүүд сургалт бүрийн Telegram группт (md_course.telegram_url): нэр нь client руу
-   дамжихгүй («+N хичээл Telegram-д»), линкийг getCourseTelegramLink() зөвхөн худалдаж авсан хэрэглэгчид өгнө (бот ирэхэд нэг удаагийн
-   линк болгон зөвхөн энэ функцыг солино). Хичээл бүр «Үнэгүй» тэмдэгтэй, идэвхгүй болгож болно. Шинэ сургалтын id = uuid (хуучин slug хэвээр).
+   Сайт дээр зөвхөн үнэгүй хичээл (видео). Төлбөртэй хичээлүүд сургалт бүрийн Telegram channel-д: нэр нь client руу дамжихгүй
+   («+N хичээл Telegram-д»), getCourseTelegramAccess() зөвхөн худалдаж авсан хэрэглэгчид өгнө. Хичээл бүр «Үнэгүй» тэмдэгтэй, идэвхгүй
+   болгож болно. Шинэ сургалтын id = uuid (хуучин slug хэвээр).
+   Telegram бот: md_course.telegram_chat_id (-100…) байвал «Telegram-д нэгдэх» дарах бүрд joinCourseTelegram → бот 1 хүн, 15 минутын линк
+   (md_telegram_invite; ашиглагдаагүй бол дахин өгнө, өдөрт 3). Webhook chat_member: манай линкээр орсон бол Telegram ID-г хадгална,
+   өөрөө өөр линкээр орсныг гаргана (админ гараар нэмсэнд хүрэхгүй). /admin/courses/[id]/members: төлөв, «Хасах» (ban), «Сэргээх».
+   chat_id хоосон бол хуучин тогтмол md_course.telegram_url. Webhook тохируулах: npm run telegram:webhook -- set <url> (dev-д Vercel bypass).
 4. Схем заавар
    • Үнэгүй схем (/patterns?access=free, price = 0) — зурагтай grid; дарахад орчуулсан схем шууд нээгдэнэ (/patterns/[id]/view).
    • Төлбөртэй схем (/patterns?access=paid) — зурагтай grid; дарахад дэлгэрэнгүй → mock QPay → төлсний дараа /patterns/[id]/view автоматаар нээгдэнэ,

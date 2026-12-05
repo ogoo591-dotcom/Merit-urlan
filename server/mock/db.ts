@@ -24,7 +24,7 @@ export type Db = {
   products: StoreProduct[];
   orders: Order[];
   notifications: AppNotification[];
-  courses: Array<Omit<Course, "images" | "telegramUrl" | "isActive" | "lessons"> & { coverImage: string; images?: string[]; lessons: MockCourse["lessons"] }>;
+  courses: Array<Omit<Course, "images" | "telegramUrl" | "telegramChatId" | "isActive" | "lessons"> & { coverImage: string; images?: string[]; lessons: MockCourse["lessons"] }>;
   patterns: Pattern[];
   purchases: Purchase[];
   payments: Payment[];
