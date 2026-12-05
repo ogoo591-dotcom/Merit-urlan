@@ -36,10 +36,9 @@ export default async function AccountOrdersPage({ searchParams }: { searchParams
 
   return (
     <>
-      <h1 className="font-serif text-[40px] leading-tight text-[#2f2420]">Миний захиалгууд</h1>
-      <p className="mt-2 text-[12px] text-[#7a6b63]">Авсан бараа, материал, сургалт, схем бүгд энд хадгалагдана.</p>
+      <h1 className="sr-only">Миний захиалгууд</h1>
 
-      <div className="mt-10 space-y-12">
+      <div className="space-y-12">
         <PendingPayments payments={digitalPayments} />
         <section>
           <h2 className="text-[16px] font-semibold text-[#2f2420]">Бараа, материал ({orders.length})</h2>

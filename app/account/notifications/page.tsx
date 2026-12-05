@@ -16,11 +16,11 @@ export default async function AccountNotificationsPage() {
 
   return (
     <div className="max-w-[760px]">
-      <h1 className="font-serif text-[40px] leading-tight text-[#2f2420]">Мэдэгдэл</h1>
+      <h1 className="sr-only">Мэдэгдэл</h1>
       {notifications.some((item) => !item.read) ? <MarkReadOnView action={markMyNotificationsRead} /> : null}
 
       {notifications.length ? (
-        <ul className="mt-8 divide-y divide-[#f1ebe5] overflow-hidden rounded-[24px] border border-[#eadfd5] bg-white">
+        <ul className="divide-y divide-[#f1ebe5] overflow-hidden rounded-[24px] border border-[#eadfd5] bg-white">
           {notifications.map((item) => (
             <li key={item.id} className={`flex items-center gap-4 px-5 py-4 ${item.read ? "" : "bg-[#fdf3f5]"}`}>
               <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${item.read ? "bg-transparent" : "bg-[#a24456]"}`} />
@@ -37,7 +37,7 @@ export default async function AccountNotificationsPage() {
           ))}
         </ul>
       ) : (
-        <div className="mt-8 rounded-[24px] border border-[#eadfd5] bg-white p-10 text-center text-[12px] text-[#7a6b63]">
+        <div className="rounded-[24px] border border-[#eadfd5] bg-white p-10 text-center text-[12px] text-[#7a6b63]">
           <Bell aria-hidden className="mx-auto mb-3 h-8 w-8 text-[#b3a69e]" strokeWidth={1.5} />
           Одоогоор мэдэгдэл алга
         </div>

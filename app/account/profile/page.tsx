@@ -12,7 +12,7 @@ export default async function AccountProfilePage() {
 
   return (
     <>
-      <h1 className="font-serif text-[40px] leading-tight text-[#2f2420]">Хувийн мэдээлэл</h1>
+      <h1 className="sr-only">Хувийн мэдээлэл</h1>
       <ProfileForm profile={profile} />
     </>
   );
