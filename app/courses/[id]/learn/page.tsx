@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { LearnView } from "@/features/courses/components/learn-view";
 import { SiteHeader } from "@/components/layout/site-header";
-import { getCourse, getCourseTelegramLink, getLessonVideo } from "@/server/services/courses/queries";
+import { getCourse, getCourseTelegramAccess, getLessonVideo } from "@/server/services/courses/queries";
 import { hasPendingPayment } from "@/server/services/payments/queries";
 import { hasAccess } from "@/server/services/purchases/queries";
 import { telegramLessonCount } from "@/types/courses";
@@ -27,7 +27,7 @@ export default async function LearnPage({ params, searchParams }: Props) {
   const paymentPending = !owned && (await hasPendingPayment(userId, "course", course.id));
   const current = course.lessons.find((item) => item.id === lesson) ?? course.lessons[0];
   if (!current) redirect(`/courses/${course.id}`);
-  const [videoUrl, telegramUrl] = await Promise.all([getLessonVideo(course.id, current.id), owned ? getCourseTelegramLink(course.id, userId) : null]);
+  const [videoUrl, telegramAccess] = await Promise.all([getLessonVideo(course.id, current.id), owned ? getCourseTelegramAccess(course.id, userId) : null]);
 
   return (
     <>
@@ -39,7 +39,7 @@ export default async function LearnPage({ params, searchParams }: Props) {
           currentId={current.id}
           videoUrl={videoUrl}
           telegramLessons={telegramLessonCount(course)}
-          telegramUrl={telegramUrl}
+          telegramAccess={telegramAccess}
           owned={owned}
           paymentPending={paymentPending}
         />

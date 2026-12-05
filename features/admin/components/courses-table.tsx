@@ -1,7 +1,8 @@
 "use client";
 
-import { Eye, EyeOff, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Eye, EyeOff, MoreHorizontal, Pencil, Trash2, Users } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { createDataTableColumns } from "@/components/common/data-table/columns";
@@ -105,6 +106,9 @@ function CourseActions({ course }: { course: AdminCourseRow }) {
           <DropdownMenuItem onClick={() => startTransition(() => setCourseActiveAction(course.id, !course.isActive))}>
             {course.isActive ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
             {course.isActive ? "Сайтаас нуух" : "Сайтад харуулах"}
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href={`/admin/courses/${course.id}/members`} />}>
+            <Users aria-hidden /> Гишүүд
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>

@@ -17,8 +17,8 @@ export type Course = {
   level: CourseLevel;
   totalDuration: string;
   telegramUrl: string;
+  telegramChatId: string;
   isActive: boolean;
-  topics: string[];
   outcomes: string[];
   lessons: Lesson[];
 };
@@ -34,7 +34,6 @@ export type CourseSummary = {
   level: CourseLevel;
   levelLabel: string;
   totalDuration: string;
-  topics: string[];
   outcomes: string[];
   lessonCount: number;
   freeLessonCount: number;
@@ -71,3 +70,32 @@ export type DrawerCourse = { id: string; title: string; cover: string; price: nu
 export function formatCoursePrice(value: number) {
   return `${value.toLocaleString("en-US")}₮`;
 }
+
+// Худалдаж авсан хэрэглэгчийн Telegram руу орох арга: link = сургалтын тогтмол линк (хуучин),
+// bot = «Telegram-д нэгдэх» дарахад бот тухайн хүнд нэг удаагийн линк үүсгэнэ (joinCourseTelegram).
+export type TelegramAccess = { kind: "link"; url: string } | { kind: "bot"; courseId: string } | null;
+
+// Админы «Гишүүд» хуудас (/admin/courses/[id]/members).
+export const adminCourseMemberSorts = ["createdAt", "email"] as const;
+export type AdminCourseMemberSort = (typeof adminCourseMemberSorts)[number];
+
+export type CourseMemberStatus = "JOINED" | "NOT_JOINED" | "REMOVED";
+
+export const courseMemberStatusLabels: Record<CourseMemberStatus, string> = {
+  JOINED: "Орсон",
+  NOT_JOINED: "Ороогүй",
+  REMOVED: "Хасагдсан",
+};
+
+export type AdminCourseMemberRow = {
+  userId: string;
+  email: string;
+  name: string;
+  phone: string;
+  purchasedAt: string;
+  status: CourseMemberStatus;
+  // Сүүлд орсон Telegram аккаунт (@username эсвэл нэр).
+  telegram: string | null;
+  // Нэг худалдан авалтаар орсон өөр өөр Telegram аккаунтын тоо (>1 бол линк хуваалцсан байж магадгүй).
+  telegramAccounts: number;
+};

@@ -1,9 +1,11 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { requireAdmin } from "@/server/auth";
 import { runAdminAction, runAdminForm } from "@/server/shared/admin-action";
 import { errorMessage, lines, money, text } from "@/server/shared/form";
-import { deleteCourse, newCourseId, saveCourse, setCourseActive } from "@/server/services/courses/service";
+import { deleteCourse, newCourseId, removeCourseMember, restoreCourseMember, saveCourse, setCourseActive } from "@/server/services/courses/service";
 import { getCourseForAdmin } from "@/server/services/courses/queries";
 import {
   createImageUploadUrls,
@@ -15,6 +17,7 @@ import {
   type ImageContentType,
   type SignedImageUpload,
 } from "@/server/storage/images";
+import { inspectChannel } from "@/server/telegram/client";
 import type { Course } from "@/types/courses";
 import type { FormState } from "@/types/forms";
 
@@ -23,6 +26,21 @@ const courseFolder = (id: string) => `courses/${id}`;
 
 const isVideoUrl = (value: string) => /^https?:\/\/\S+$/.test(value);
 const isTelegramUrl = (value: string) => /^https:\/\/(t\.me|telegram\.me)\/\S+$/.test(value);
+const isTelegramChatId = (value: string) => /^-100\d{5,15}$/.test(value);
+
+// Бот channel-д админ, линк үүсгэх + хасах эрхтэй эсэх. Алдаа бол текст, эс бөгөөс channel-ийн нэр.
+async function verifyTelegramChannel(chatId: string): Promise<{ title: string } | { error: string }> {
+  if (!isTelegramChatId(chatId)) return { error: "Channel ID -100… хэлбэртэй тоо байна." };
+  try {
+    const channel = await inspectChannel(chatId);
+    if (!channel.canInvite || !channel.canRestrict) {
+      return { error: `Бот «${channel.title}»-д админ боловч «Invite users via link», «Ban users» эрх хоёулаа хэрэгтэй.` };
+    }
+    return { title: channel.title };
+  } catch (error) {
+    return { error: `Channel-ийг шалгаж чадсангүй (${errorMessage(error, "Telegram алдаа")}). Ботыг channel-д админ болгосон эсэхийг шалгана уу.` };
+  }
+}
 
 // Хадгалахын өмнө: сургалтын id-г тодорхойлж, шинэ зураг бүрт media bucket-ийн signed upload URL өгнө.
 export async function prepareCourseImagesAction(input: {
@@ -75,6 +93,7 @@ export async function saveCourseAction(_state: FormState, formData: FormData): P
     const title = text(formData, "title", 120);
     const price = money(formData, "price");
     const telegramUrl = text(formData, "telegramUrl", 300);
+    const telegramChatId = text(formData, "telegramChatId", 30);
     const lessons = parseLessons(formData);
 
     if (!title) return "Сургалтын нэрийг оруулна уу.";
@@ -86,6 +105,10 @@ export async function saveCourseAction(_state: FormState, formData: FormData): P
 
     const existing = originalId ? await getCourseForAdmin(originalId) : null;
     if (originalId && !existing) return "Сургалт олдсонгүй.";
+    if (telegramChatId && telegramChatId !== existing?.telegramChatId) {
+      const channel = await verifyTelegramChannel(telegramChatId);
+      if ("error" in channel) return channel.error;
+    }
     // Үлдээх зураг нь тухайн сургалтынх, шинэ зураг манай өгсөн хавтаст, bucket-д байх ёстой.
     const kept = formData
       .getAll("keepImages")
@@ -110,11 +133,8 @@ export async function saveCourseAction(_state: FormState, formData: FormData): P
         level: existing?.level ?? "beginner",
         totalDuration: text(formData, "totalDuration", 40),
         telegramUrl,
+        telegramChatId,
         isActive: existing?.isActive ?? true,
-        topics: text(formData, "topics")
-          .split(",")
-          .map((topic) => topic.trim().toLowerCase())
-          .filter(Boolean),
         outcomes: lines(text(formData, "outcomes", 4000)),
         lessons,
       },
@@ -133,4 +153,30 @@ export async function setCourseActiveAction(id: string, isActive: boolean) {
 export async function deleteCourseAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   await runAdminAction(() => (id ? deleteCourse(id) : Promise.resolve()), "/");
+}
+
+// Сургалтын маягтын «Шалгах» товч.
+export async function checkTelegramChannelAction(chatId: string): Promise<{ title: string } | { error: string }> {
+  await requireAdmin();
+  return verifyTelegramChannel(String(chatId).trim());
+}
+
+// «Гишүүд» хуудасны ⋯ цэс: Telegram channel-ээс хасах / буцааж оруулах эрх өгөх.
+export async function removeCourseMemberAction(courseId: string, userId: string): Promise<{ error?: string }> {
+  return memberAction(courseId, (adminId) => removeCourseMember(String(courseId), String(userId), adminId));
+}
+
+export async function restoreCourseMemberAction(courseId: string, userId: string): Promise<{ error?: string }> {
+  return memberAction(courseId, () => restoreCourseMember(String(courseId), String(userId)));
+}
+
+async function memberAction(courseId: string, handler: (adminId: string | null) => Promise<void>): Promise<{ error?: string }> {
+  const admin = await requireAdmin();
+  try {
+    await handler(admin.id ?? null);
+  } catch (error) {
+    return { error: errorMessage(error, "Telegram-д хандаж чадсангүй.") };
+  }
+  revalidatePath(`/admin/courses/${courseId}/members`);
+  return {};
 }

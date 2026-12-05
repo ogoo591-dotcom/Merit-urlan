@@ -2,16 +2,18 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
+import * as inviteRepo from "@/server/repository/access/telegram-invite";
 import * as userCourseRepo from "@/server/repository/access/user-course";
 import * as courseRepo from "@/server/repository/course/course";
 import * as courseOutcomeRepo from "@/server/repository/course/course-outcome";
-import * as courseTopicRepo from "@/server/repository/course/course-topic";
 import * as lessonRepo from "@/server/repository/course/lesson";
 import * as fileRepo from "@/server/repository/file/file";
 import * as fileTypeRepo from "@/server/repository/file/file-type";
 import { transaction } from "@/server/repository/transaction";
 import { isUuid } from "@/server/shared/uuid";
 import { removeImages } from "@/server/storage/images";
+import * as telegram from "@/server/telegram/client";
+import type { ChatMemberUpdated } from "@/server/telegram/client";
 import type { Course } from "@/types/courses";
 
 // Сургалт засах (админ).
@@ -39,6 +41,7 @@ export async function saveCourse(course: Course, originalId?: string) {
       price: course.price,
       totalDuration: course.totalDuration,
       telegramUrl: course.telegramUrl || null,
+      telegramChatId: course.telegramChatId || null,
     };
     if (originalId) {
       await courseRepo.updateCourse(id, values, tx);
@@ -59,8 +62,6 @@ export async function saveCourse(course: Course, originalId?: string) {
     );
     await courseOutcomeRepo.deleteCourseOutcomesByCourse(id, tx);
     await courseOutcomeRepo.insertCourseOutcomes(course.outcomes.map((content, position) => ({ courseId: id, content, position })), tx);
-    await courseTopicRepo.deleteCourseTopicsByCourse(id, tx);
-    await courseTopicRepo.insertCourseTopics(course.topics.map((topic) => ({ courseId: id, topic })), tx);
 
     // Хуучин хичээлийн id-г хадгална (хэрэглэгчийн үзсэн явц, холбоос эвдрэхгүй); шинэ мөрийг нэмж, хасагдсаныг устгана.
     const existing = new Set((await lessonRepo.listAllLessonsByCourse(id, tx)).map((lesson) => lesson.id));
@@ -96,4 +97,78 @@ export async function deleteCourse(id: string) {
   const [sales] = await userCourseRepo.countUserCoursesByCourseIds([id]);
   if (sales?.sold) throw new Error("Худалдан авалттай сургалтыг устгах боломжгүй. Нуух хэрэгтэй.");
   await courseRepo.softDeleteCourse(id);
+}
+
+// ---- Telegram бот: нэг удаагийн линк, webhook, админы хасах/сэргээх ----
+
+const inviteLifetimeMs = 15 * 60 * 1000;
+const dailyInviteLimit = 3;
+
+// «Telegram-д нэгдэх»: 1 хүн, 15 минутын линк. Хугацаа нь дуусаагүй, ашиглагдаагүй линк байвал түүнийгээ өгнө.
+export async function createTelegramInvite(userId: string, courseId: string): Promise<{ url: string } | { error: string }> {
+  if (!(await userCourseRepo.hasUserCourse(userId, courseId))) return { error: "Энэ сургалтыг худалдаж аваагүй байна." };
+  const course = await courseRepo.findAdminCourse(courseId);
+  const chatId = course?.telegramChatId;
+  if (!chatId) return course?.telegramUrl ? { url: course.telegramUrl } : { error: "Telegram групп хараахан холбогдоогүй байна. Messenger-ээр холбогдоно уу." };
+
+  const invites = await inviteRepo.listMemberInvites(userId, courseId);
+  if (invites.some((invite) => invite.removedAt)) return { error: "Таны Telegram эрх хаагдсан байна. Messenger-ээр холбогдоно уу." };
+  const now = Date.now();
+  const unused = invites.find((invite) => invite.chatId === chatId && !invite.joinedAt && invite.expiresAt.getTime() - now > 60_000);
+  if (unused) return { url: unused.inviteLink };
+  if (invites.filter((invite) => invite.createdAt.getTime() > now - 86_400_000).length >= dailyInviteLimit) {
+    return { error: `Өдөрт ${dailyInviteLimit} удаа линк авах боломжтой. Маргааш дахин оролдох эсвэл Messenger-ээр холбогдоно уу.` };
+  }
+
+  const expiresAt = new Date(now + inviteLifetimeMs);
+  const link = await telegram.createInviteLink(chatId, { name: `merit ${userId.slice(-12)}`, expiresAt });
+  await inviteRepo.insertInvite({ userId, courseId, chatId, inviteLink: link.invite_link, expiresAt });
+  return { url: link.invite_link };
+}
+
+// Webhook (chat_member): манай линкээр орсон бол Telegram аккаунтыг хадгална; өөрөө өөр линкээр орсон бол гаргана.
+// Админ гараар нэмсэн (from ≠ орсон хүн) бол хөндөхгүй. Зөвхөн сургалтад холбогдсон channel.
+export async function handleTelegramMemberUpdate(update: ChatMemberUpdated) {
+  const chatId = String(update.chat.id);
+  const user = update.new_chat_member.user;
+  const joined = ["member", "restricted"].includes(update.new_chat_member.status) && ["left", "kicked"].includes(update.old_chat_member.status);
+  if (!joined || user.is_bot || !(await courseRepo.findCourseByTelegramChatId(chatId))) return;
+
+  const invite = update.invite_link ? await inviteRepo.findInviteByLink(update.invite_link.invite_link) : null;
+  if (invite && invite.chatId === chatId) {
+    if (invite.removedAt) return telegram.banMember(chatId, user.id);
+    const telegramName = [user.first_name, user.last_name].filter(Boolean).join(" ");
+    return inviteRepo.markJoined(invite.id, { telegramUserId: user.id, telegramUsername: user.username ?? null, telegramName });
+  }
+  if (await inviteRepo.isRemovedTelegramUser(chatId, user.id)) return telegram.banMember(chatId, user.id);
+  if (update.from.id !== user.id) return;
+  console.warn(`Telegram: ${chatId}-д манай линкгүй орсон ${user.id}-г гаргав`);
+  await telegram.kickMember(chatId, user.id);
+}
+
+// Админ «Хасах»: орсон бүх Telegram аккаунтыг ban, ашиглагдаагүй линкийг хүчингүй болгож, шинэ линк авахыг хаана.
+export async function removeCourseMember(courseId: string, userId: string, adminId: string | null) {
+  const invites = await inviteRepo.listMemberInvites(userId, courseId);
+  const accounts = memberAccounts(invites);
+  if (!accounts.length) throw new Error("Энэ хэрэглэгч Telegram-д ороогүй байна.");
+  for (const account of accounts) await telegram.banMember(account.chatId, account.telegramUserId);
+  const now = Date.now();
+  for (const invite of invites.filter((item) => !item.joinedAt && item.expiresAt.getTime() > now)) {
+    await telegram.revokeInviteLink(invite.chatId, invite.inviteLink).catch(() => undefined);
+  }
+  await inviteRepo.setMemberRemoved(userId, courseId, adminId);
+}
+
+export async function restoreCourseMember(courseId: string, userId: string) {
+  const invites = await inviteRepo.listMemberInvites(userId, courseId);
+  for (const account of memberAccounts(invites)) await telegram.unbanMember(account.chatId, account.telegramUserId);
+  await inviteRepo.clearMemberRemoved(userId, courseId);
+}
+
+function memberAccounts(invites: inviteRepo.TelegramInvite[]) {
+  const accounts = new Map<string, { chatId: string; telegramUserId: number }>();
+  for (const { chatId, telegramUserId } of invites) {
+    if (telegramUserId) accounts.set(`${chatId}:${telegramUserId}`, { chatId, telegramUserId });
+  }
+  return [...accounts.values()];
 }

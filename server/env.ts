@@ -11,6 +11,10 @@ const sections = {
     SUPABASE_URL: z.url(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   }),
+  telegram: z.object({
+    TELEGRAM_BOT_TOKEN: z.string().regex(/^\d+:[\w-]+$/, "BotFather-ийн token (123456:ABC…)"),
+    TELEGRAM_WEBHOOK_SECRET: z.string().regex(/^[\w-]{16,256}$/, "16+ тэмдэгт (A-Z, a-z, 0-9, _ -)"),
+  }),
   payment: z
     .object({
       APP_URL: z.url().default("http://localhost:3000"),
