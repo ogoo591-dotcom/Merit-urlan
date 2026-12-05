@@ -1,6 +1,7 @@
 import "server-only";
 
 import { tableOffset, type Paged, type TableQuery } from "@/lib/table-query";
+import * as bankAccountRepo from "@/server/repository/finance/bank-account";
 import * as paymentRepo from "@/server/repository/finance/payment";
 import * as paymentCourseRepo from "@/server/repository/finance/payment-course";
 import * as paymentPatternRepo from "@/server/repository/finance/payment-pattern";
@@ -13,10 +14,12 @@ async function toPayments(rows: paymentRepo.PaymentRow[]): Promise<Payment[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
   const userIds = [...new Set(rows.filter((row) => !row.customerName).map((row) => row.userId))];
-  const [courses, patterns, users] = await Promise.all([
+  const bankAccountIds = [...new Set(rows.flatMap((row) => (row.bankAccountId ? [row.bankAccountId] : [])))];
+  const [courses, patterns, users, bankAccounts] = await Promise.all([
     paymentCourseRepo.listPaymentCoursesByPaymentIds(ids),
     paymentPatternRepo.listPaymentPatternsByPaymentIds(ids),
     userRepo.listUsersByIds(userIds),
+    bankAccountRepo.listBankAccountsByIds(bankAccountIds),
   ]);
   return rows.map((row) => ({
     id: row.id,
@@ -27,12 +30,17 @@ async function toPayments(rows: paymentRepo.PaymentRow[]): Promise<Payment[]> {
     amount: row.amount,
     status: row.status,
     ...(row.orderId !== null ? { orderId: row.orderId } : {}),
+    ...bankAccountInfo(bankAccounts.find((account) => account.id === row.bankAccountId)),
     courseIds: courses.filter((item) => item.paymentId === row.id).map((item) => item.courseId),
     patternIds: patterns.filter((item) => item.paymentId === row.id).map((item) => item.patternId),
     summary: row.summary,
     createdAt: row.createdAt.toISOString(),
     ...(row.reviewedAt ? { reviewedAt: row.reviewedAt.toISOString() } : {}),
   }));
+}
+
+function bankAccountInfo(account?: bankAccountRepo.BankAccountRow) {
+  return account ? { bankAccount: { bankName: account.bankName, accountNumber: account.accountNumber } } : {};
 }
 
 function userInfo(user?: userRepo.User) {

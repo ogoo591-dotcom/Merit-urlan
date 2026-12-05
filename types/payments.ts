@@ -48,6 +48,8 @@ export type Payment = {
   amount: number;
   status: "pending" | "approved" | "rejected";
   orderId?: number;
+  // Хэрэглэгч шилжүүлэх үед харагдаж байсан данс (хуучин төлбөрт байхгүй).
+  bankAccount?: { bankName: string; accountNumber: string };
   courseIds: string[];
   patternIds: string[];
   // Админ, хэрэглэгчид харагдах товч тайлбар ("Захиалга #1023, Хүүхдийн багц").

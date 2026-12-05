@@ -18,7 +18,7 @@ Merit урлан — гар урлалын (crochet, amigurumi) бизнес. 5 
 app/                 ЗӨВХӨН route (page, layout, route.ts). Бизнес логик, actions.ts энд байхгүй.
   (auth)/            sign-in, sign-up, sso-callback (route group — URL өөрчлөгдөхгүй)
 server/              BACKEND бүхэлдээ (файл бүр "server-only"; actions.ts нь "use server")
-  services/<модуль>/ catalog, courses, patterns, orders, payments, purchases, notifications, feedback — ЗӨВХӨН бизнес логик, SQL байхгүй
+  services/<модуль>/ catalog, courses, patterns, orders, payments, purchases, notifications, feedback, settings — ЗӨВХӨН бизнес логик, SQL байхгүй
     queries.ts         repository-оос уншаад types/-ийн хэлбэр рүү хөрвүүлнэ (RSC page шууд дуудна)
     service.ts         бизнесийн дүрэм + transaction (repository дуудна)
     actions.ts         хэрэглэгчийн server action (оролт шалгах → service)
@@ -96,7 +96,11 @@ MOCK ГОРИМ (одоогийн шат):
 - Бүх өгөгдлийг server/services/<модуль>/ доторх функцуудаар (queries.ts, service.ts) дамжуулж ав (getProducts(), getCourses(), createOrder() г.м.). Одоогоор эдгээр функц server/mock/ (.mock-db/db.json) өгөгдлийг ашиглана. Дараа нь зөвхөн эдгээр функцын дотор талыг Supabase руу солиход бүх сайт ажилладаг байх ёстой.
 - Төлбөр: ДАНСААР ШИЛЖҮҮЛЭХ + АДМИН БАТАЛГААЖУУЛАХ (QPay merchant гэрээ хийгдэх хүртэл). Урсгалын тайлбар: types/payments.ts.
   Бараа/материал (сагс → checkout), сургалт, схем бүгд нэг урсгалтай:
-  1) "Төлөх" → features/checkout/components/bank-transfer-dialog.tsx: данс (lib/site-config.ts → BANK), дүн, гүйлгээний утга MU-XXXXXX.
+  1) "Төлөх" → features/checkout/components/bank-transfer-dialog.tsx: данс, дүн, гүйлгээний утга MU-XXXXXX.
+     Данс = fin_bank_account (админ /admin/settings «Тохиргоо»; ганц идэвхтэй, partial unique index). Root layout getBankAccount()
+     (unstable_cache, tag "bank-account" — admin-actions revalidateTag) → BankAccountProvider/useBankAccount (client), footer шууд.
+     Идэвхтэй данс байхгүй бол төлбөрийн цонх товчгүй, service ч хорино. fin_payment.bank_account_id = шилжүүлэх үеийн данс
+     (админы хүснэгтэд кодын доор). Төлбөрт ашиглагдсан эсвэл идэвхтэй дансыг устгахгүй.
   2) "Төлбөр шилжүүлсэн" → хүлээгдэж буй төлбөр (server/services/payments/service.ts → createPayment) + админд мэдэгдэл. Барааны захиалга үүсч үлдэгдэл нөөцлөгдөнө (payment.status "pending").
   3) Админ /admin/payments-д банкны хуулгатай тулгаад "Баталгаажуулах" → захиалга төлөгдсөн, сургалт/схем нээгдэнэ, хэрэглэгчид мэдэгдэл.
      "Татгалзах" → захиалгын үлдэгдэл буцна, хэрэглэгчид мэдэгдэл.

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { AppProviders } from "@/components/providers/app-providers";
+import { getBankAccount } from "@/server/services/settings/queries";
 import "./globals.css";
 
 // Үндсэн текстийн фонт (globals.css → --font-sans). Build үед татагдаж өөрийн серверээс өгөгдөнө.
@@ -12,16 +13,17 @@ export const metadata: Metadata = {
   description: "Soft editorial crochet ecommerce and courses from Merit Studio.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const bankAccount = await getBankAccount();
   return (
     <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-in">
       <html lang="mn" className={`${montserrat.variable} h-full scroll-smooth antialiased`}>
       <body className="flex min-h-full flex-col">
-        <AppProviders>{children}</AppProviders>
+        <AppProviders bankAccount={bankAccount}>{children}</AppProviders>
       </body>
       </html>
     </ClerkProvider>

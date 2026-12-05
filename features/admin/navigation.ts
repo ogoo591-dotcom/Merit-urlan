@@ -1,4 +1,4 @@
-import { Banknote, Bell, BookOpen, GraduationCap, LayoutDashboard, Package, ShoppingBag, Spool, Tags, type LucideIcon } from "lucide-react";
+import { Banknote, Bell, BookOpen, GraduationCap, LayoutDashboard, Package, Settings, ShoppingBag, Spool, Tags, type LucideIcon } from "lucide-react";
 
 import { PATTERNS_OPEN } from "@/lib/site-config";
 
@@ -45,6 +45,7 @@ export const adminNavGroups: AdminNavGroup[] = [
 
 export const adminFooterNav: AdminNavItem[] = [
   { href: "/admin/notifications", label: "Мэдэгдэл", icon: Bell, badge: "notifications" },
+  { href: "/admin/settings", label: "Тохиргоо", icon: Settings },
 ];
 
 const basePath = (href: string) => href.split("?")[0];

@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { ADDRESS, BANK, MESSENGER_URL, PHONE } from "@/lib/site-config";
+import { ADDRESS, MESSENGER_URL, PHONE } from "@/lib/site-config";
+import { getBankAccount } from "@/server/services/settings/queries";
 
 const quickLinks = [
   { href: "/", label: "Нүүр" },
@@ -93,7 +94,8 @@ function ContactItem({ icon, label, children }: { icon: React.ReactNode; label: 
 }
 
 // Хуудас бүрийн доор байдаг тул цэсний "Холбоо барих" (#contact) аль ч хуудаснаас энд хүрнэ.
-export function SiteFooter() {
+export async function SiteFooter() {
+  const bank = await getBankAccount();
   return (
     <footer id="contact" className="bg-[#3d302c] text-[#b8aaa2]">
       <div className="mx-auto w-full max-w-[1600px] px-6 pb-8 pt-16 lg:px-[144px] lg:pt-20">
@@ -131,11 +133,15 @@ export function SiteFooter() {
               <ContactItem icon={<PinIcon />} label="Хаяг">
                 {ADDRESS}
               </ContactItem>
-              <ContactItem icon={<BankIcon />} label="Данс">
-                {BANK.name} · {BANK.account}
-                <br />
-                IBAN: {BANK.iban}
-              </ContactItem>
+              {bank ? (
+                <ContactItem icon={<BankIcon />} label="Данс">
+                  {bank.bankName} · {bank.accountNumber}
+                  <br />
+                  IBAN: {bank.iban}
+                  <br />
+                  {bank.holderName}
+                </ContactItem>
+              ) : null}
               <ContactItem icon={<ClockIcon />} label="Захиалга">
                 Сайтаар 24/7 захиалж болно. Messenger-ээр асуултад тань хариулна.
               </ContactItem>

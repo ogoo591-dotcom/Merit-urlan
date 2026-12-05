@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, or } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/server/db/client";
 import { finPayment, mdUser } from "@/server/db/schema";
@@ -81,6 +81,15 @@ export function listPaymentsByOrderIds(ids: number[], db: DbExecutor = getDb()):
 
 export async function paymentCodeExists(code: string, db: DbExecutor = getDb()): Promise<boolean> {
   return (await db.$count(finPayment, eq(finPayment.code, code))) > 0;
+}
+
+// Данс бүрд бүртгэгдсэн төлбөрийн тоо (FK restrict — ашиглагдсан дансыг устгахгүй).
+export function countPaymentsPerBankAccount(db: DbExecutor = getDb()): Promise<Array<{ bankAccountId: string | null; count: number }>> {
+  return db
+    .select({ bankAccountId: finPayment.bankAccountId, count: count() })
+    .from(finPayment)
+    .where(isNotNull(finPayment.bankAccountId))
+    .groupBy(finPayment.bankAccountId);
 }
 
 export function countPaymentsByStatus(status: PaymentStatus, db: DbExecutor = getDb()): Promise<number> {
