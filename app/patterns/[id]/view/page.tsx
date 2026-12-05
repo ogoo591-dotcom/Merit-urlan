@@ -1,5 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
-import { ChevronLeft, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -37,8 +37,8 @@ export default async function PatternViewPage({ params }: Props) {
         <div className="mx-auto w-full max-w-[1400px] px-6 py-8 lg:px-[60px]">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <Link href={`/patterns/${pattern.id}`} className="inline-flex items-center gap-1 text-[11px] text-[#9c8c84] hover:text-[#a24456]">
-                <ChevronLeft aria-hidden className="h-3.5 w-3.5" /> Схемийн хуудас
+              <Link href={`/patterns/${pattern.id}`} className="inline-flex items-center rounded-full border border-[#e3d6cb] bg-white px-4 py-2 text-[12px] font-semibold text-[#2f2420] transition hover:border-[#a24456] hover:text-[#a24456]">
+                Буцах
               </Link>
               <h1 className="mt-2 font-serif text-[28px] leading-tight text-[#2f2420] lg:text-[34px]">{pattern.name}</h1>
             </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useUser } from "@clerk/nextjs";
-import { ChevronLeft, ChevronRight, Gift, Loader2, LogIn, PlayCircle, User, X } from "lucide-react";
+import { ChevronRight, Gift, Loader2, LogIn, PlayCircle, User, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -19,7 +19,7 @@ import { catalogCards, navSections, utilityLinks, type NavCard } from "@/lib/nav
 const focusableSelector = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // "☰ Бүгд" товчоор нээгдэх зүүн drawer. Зүүн баганад 5 хэсэг, баруун самбарт сонгосон хэсгийн дэд ангилал.
-// Утсан дээр бүтэн дэлгэцээр гарч, дэд ангилал руу ороход "‹ Буцах" товч гарна.
+// Утсан дээр бүтэн дэлгэцээр гарч, дэд ангилал руу ороход "Буцах" товч гарна.
 export function AllMenuDrawer({ onClose }: { onClose: () => void }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const { isSignedIn } = useUser();
@@ -251,9 +251,8 @@ export function AllMenuDrawer({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={backToSections}
-                className="mb-4 inline-flex items-center gap-1 text-[12px] font-medium text-[#7a6b63] transition hover:text-[#a24456] sm:hidden"
+                className="mb-4 inline-flex items-center rounded-full border border-[#e3d6cb] bg-white px-4 py-2 text-[12px] font-semibold text-[#2f2420] transition hover:border-[#a24456] hover:text-[#a24456] sm:hidden"
               >
-                <ChevronLeft aria-hidden className="h-4 w-4" />
                 Буцах
               </button>
               <div className="flex items-start justify-between gap-4 pr-12 sm:pr-0">

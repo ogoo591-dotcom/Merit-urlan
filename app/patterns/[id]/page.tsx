@@ -1,5 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
-import { ArrowRight, BadgeCheck, Download, Eye, Gift, Languages, Lock, PenLine, Ruler, Signal } from "lucide-react";
+import { BadgeCheck, Download, Eye, Gift, Languages, Lock, PenLine, Ruler, Signal } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -148,8 +148,8 @@ export default async function PatternDetailPage({ params }: Props) {
                 ))}
               </ul>
               {linked && materialCta ? (
-                <Link href={linked.href!} className="mt-4 inline-flex items-center gap-2 text-[13px] font-semibold text-[#a24456] hover:underline">
-                  {materialCta} <ArrowRight aria-hidden className="h-4 w-4" />
+                <Link href={linked.href!} className="mt-4 inline-flex items-center rounded-full border border-[#e3d6cb] bg-white px-4 py-2 text-[12px] font-semibold text-[#2f2420] transition hover:border-[#a24456] hover:text-[#a24456]">
+                  {materialCta}
                 </Link>
               ) : null}
             </div>
