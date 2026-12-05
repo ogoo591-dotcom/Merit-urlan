@@ -5,8 +5,9 @@ import * as bankAccountRepo from "@/server/repository/finance/bank-account";
 import * as paymentRepo from "@/server/repository/finance/payment";
 import * as paymentCourseRepo from "@/server/repository/finance/payment-course";
 import * as paymentPatternRepo from "@/server/repository/finance/payment-pattern";
+import * as orderRepo from "@/server/repository/order/order";
 import * as userRepo from "@/server/repository/user/user";
-import type { AdminPaymentSort, Payment, PaymentStatus } from "@/types/payments";
+import type { AccountPaymentSort, AdminPaymentSort, Payment, PaymentHistoryRow, PaymentKind, PaymentStatus } from "@/types/payments";
 
 // Төлбөр унших. fin_payment + нээгдэх сургалт/схемийг Payment хэлбэр рүү угсарна.
 
@@ -58,6 +59,28 @@ export async function getAdminPayments(
     paymentRepo.countPaymentsPerStatus(search),
   ]);
   return { rows: await toPayments(rows), total, counts: Object.fromEntries(counts.map((item) => [item.status, item.count])) };
+}
+
+// «Захиалгын түүх»: хэрэглэгчийн бүх төлбөр (бараа, сургалт/схем) хуудсаар + барааных бол захиалгын төлөв.
+export async function getMyPaymentHistory(
+  userId: string,
+  kind: PaymentKind | undefined,
+  query: TableQuery<AccountPaymentSort>,
+): Promise<Paged<PaymentHistoryRow> & { counts: Record<PaymentKind | "all", number> }> {
+  const search = query.q || undefined;
+  const [{ rows, total }, perKind] = await Promise.all([
+    paymentRepo.listPaymentsPage({ userId, kind, search, sort: { column: query.sort.id, desc: query.sort.desc }, limit: query.size, offset: tableOffset(query) }),
+    paymentRepo.countUserPaymentsPerKind(userId, search),
+  ]);
+  const orderIds = rows.flatMap((row) => (row.orderId !== null ? [row.orderId] : []));
+  const [payments, orders] = await Promise.all([toPayments(rows), orderRepo.listOrdersByIds(orderIds)]);
+  const order = perKind.find((item) => item.isOrder)?.count ?? 0;
+  const digital = perKind.find((item) => !item.isOrder)?.count ?? 0;
+  return {
+    rows: payments.map((payment) => ({ ...payment, orderStatus: orders.find((item) => item.id === payment.orderId)?.status })),
+    total,
+    counts: { all: order + digital, order, digital },
+  };
 }
 
 export async function getPaymentsByUser(userId: string): Promise<Payment[]> {

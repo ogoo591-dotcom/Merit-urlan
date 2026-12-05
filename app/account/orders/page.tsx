@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { OrdersList } from "@/features/account/components/orders-list";
 import { PendingPayments, PurchasedCourses, PurchasedPatterns } from "@/features/account/components/purchased-items";
@@ -15,7 +16,8 @@ export const metadata: Metadata = { title: "Миний захиалгууд | Me
 
 const isPresent = <T,>(item: T | null): item is T => item !== null;
 
-// Хэрэглэгчийн авсан бүх зүйл нэг дор: бараа/материалын захиалга, худалдаж авсан сургалт, схем.
+// Идэвхтэй зүйлс: хүргэгдээгүй захиалга (байхгүй бол хамгийн сүүлийнх), шалгагдаж буй төлбөр, эзэмшиж буй сургалт/схем.
+// Бүх түүх (хүргэгдсэн, татгалзсан) — /account/order-history.
 export default async function AccountOrdersPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
   const { userId } = await auth.protect();
   const [orders, { new: newId }, courseIds, patternIds, payments] = await Promise.all([
@@ -25,8 +27,10 @@ export default async function AccountOrdersPage({ searchParams }: { searchParams
     getPurchasedPatternIds(userId),
     getPaymentsByUser(userId),
   ]);
-  // Барааны захиалгын төлбөрийн төлөв захиалгын карт дээр харагдана; энд зөвхөн сургалт/схемийн шалгагдаж буй, татгалзсан төлбөр.
-  const digitalPayments = payments.filter((payment) => !payment.orderId && payment.status !== "approved");
+  // Барааны захиалгын төлбөрийн төлөв захиалгын карт дээр харагдана; энд зөвхөн сургалт/схемийн шалгагдаж буй төлбөр.
+  const digitalPayments = payments.filter((payment) => !payment.orderId && payment.status === "pending");
+  const activeOrders = orders.filter((order) => order.status !== "delivered" && order.payment.status !== "rejected");
+  const shownOrders = activeOrders.length ? activeOrders : orders.slice(0, 1);
   const [courses, patterns] = await Promise.all([
     Promise.all(courseIds.map((id) => getCourse(id))).then((items) =>
       Promise.all(items.filter(isPresent<CourseDetail>).map(async (course) => ({ ...course, telegramAccess: await getCourseTelegramAccess(course.id, userId) }))),
@@ -41,13 +45,21 @@ export default async function AccountOrdersPage({ searchParams }: { searchParams
       <div className="space-y-12">
         <PendingPayments payments={digitalPayments} />
         <section>
-          <h2 className="text-[16px] font-semibold text-[#2f2420]">Бараа, материал ({orders.length})</h2>
+          <h2 className="text-[16px] font-semibold text-[#2f2420]">{activeOrders.length || !orders.length ? `Бараа, материал (${activeOrders.length})` : "Сүүлийн захиалга"}</h2>
           <div className="mt-4">
-            <OrdersList orders={orders} newOrderId={Number(newId) || null} />
+            <OrdersList orders={shownOrders} newOrderId={Number(newId) || null} />
           </div>
         </section>
         <PurchasedCourses courses={courses} />
         <PurchasedPatterns patterns={patterns} />
+        <div className="flex justify-center">
+          <Link
+            href="/account/order-history"
+            className="inline-flex items-center rounded-full border border-[#e3d6cb] bg-white px-5 py-2.5 text-[12px] font-semibold text-[#2f2420] transition hover:border-[#a24456] hover:text-[#a24456]"
+          >
+            Захиалгын түүх
+          </Link>
+        </div>
       </div>
     </>
   );
