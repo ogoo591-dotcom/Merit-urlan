@@ -17,7 +17,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const course = await getCourse((await params).id);
-  return course ? { title: `${course.title} | Merit Urlan`, description: course.description } : {};
+  return course ? { title: `${course.title} | Merit Studio`, description: course.description } : {};
 }
 
 export default async function CourseDetailPage({ params }: Props) {
@@ -47,7 +47,7 @@ export default async function CourseDetailPage({ params }: Props) {
           <CourseGallery title={course.title} images={course.images} />
 
           <div>
-            <Link href="/courses" className="text-[11px] text-[#9c8c84] hover:text-[#a24456]">← Бүх сургалт</Link>
+            <Link href="/courses" className="text-[11px] text-[#9c8c84] hover:text-[#a24456]">Бүх сургалт</Link>
             <div className="mt-3 flex items-start justify-between gap-4">
               <h1 className="font-serif text-[34px] leading-tight text-[#2f2420] lg:text-[44px]">{course.title}</h1>
               <ShareButton title={course.title} />

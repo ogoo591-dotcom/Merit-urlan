@@ -11,7 +11,7 @@ import { PATTERNS_OPEN } from "@/lib/site-config";
 import { getPatternCatalog } from "@/server/services/patterns/queries";
 import { getPurchasedPatternIds } from "@/server/services/purchases/queries";
 
-export const metadata: Metadata = { title: "Схем заавар | Merit Urlan" };
+export const metadata: Metadata = { title: "Схем заавар | Merit Studio" };
 
 const sortOptions = [
   { value: "default", label: "Санал болгох" },

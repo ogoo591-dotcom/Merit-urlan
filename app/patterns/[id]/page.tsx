@@ -19,9 +19,9 @@ import { hasPatternAccess } from "@/server/services/purchases/queries";
 type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  if (!PATTERNS_OPEN) return { title: "Схем заавар | Merit Urlan" };
+  if (!PATTERNS_OPEN) return { title: "Схем заавар | Merit Studio" };
   const pattern = await getPattern((await params).id);
-  return pattern ? { title: `${pattern.name} — схем | Merit Urlan`, description: pattern.description } : {};
+  return pattern ? { title: `${pattern.name} — схем | Merit Studio`, description: pattern.description } : {};
 }
 
 export default async function PatternDetailPage({ params }: Props) {
@@ -78,7 +78,7 @@ export default async function PatternDetailPage({ params }: Props) {
 
           <div className="lg:sticky lg:top-[calc(var(--header-h,130px)+1.5rem)] lg:self-start">
             <Link href={`/patterns?access=${pattern.isFree ? "free" : "paid"}`} className="block text-[11px] text-[#9c8c84] hover:text-[#a24456]">
-              ← {pattern.isFree ? "Үнэгүй схем" : "Төлбөртэй схем"}
+              {pattern.isFree ? "Үнэгүй схем" : "Төлбөртэй схем"}
             </Link>
             <p
               className={`mt-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-semibold ${

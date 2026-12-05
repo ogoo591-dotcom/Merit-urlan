@@ -151,7 +151,7 @@ export default async function AdminDashboardPage() {
               Хүлээгдэж буй захиалга
             </h2>
             <Link href="/admin/orders" className="text-[12px] text-[#a24456]">
-              Бүгд →
+              Бүгд
             </Link>
           </div>
           <ul className="mt-4 divide-y divide-[#f1ebe5]">
@@ -189,7 +189,7 @@ export default async function AdminDashboardPage() {
               href="/admin/notifications"
               className="text-[12px] text-[#a24456]"
             >
-              Бүгд →
+              Бүгд
             </Link>
           </div>
           <ul className="mt-4 divide-y divide-[#f1ebe5]">

@@ -10,7 +10,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProduct((await params).id);
-  return product ? { title: `${product.name} | Merit Urlan`, description: product.description } : {};
+  return product ? { title: `${product.name} | Merit Studio`, description: product.description } : {};
 }
 
 export default async function Page({ params }: Props) {

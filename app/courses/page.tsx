@@ -9,7 +9,7 @@ import { ListingView, parseListingParams } from "@/features/catalog/components/l
 import { getCourseCatalog } from "@/server/services/courses/queries";
 import { getPurchasedCourseIds } from "@/server/services/purchases/queries";
 
-export const metadata: Metadata = { title: "Сургалт | Merit Urlan" };
+export const metadata: Metadata = { title: "Сургалт | Merit Studio" };
 
 const sortOptions = [
   { value: "default", label: "Санал болгох" },
