@@ -72,7 +72,9 @@ export function SiteHeader() {
     return () => observer.disconnect();
   }, []);
 
-  // Хуудас солигдох, цонх руу буцаж ирэх бүрд болон минут тутам мэдэгдлийн тоог шинэчилнэ.
+  // Header layout-д тул хуудас солигдоход дахин дуудахгүй (server action навигацийг саатуулдаг): нэвтрэхэд, цонх руу
+  // буцаж ирэхэд, минут тутам. Мэдэгдлийн хуудас уншсан болгодог тул тэнд орох бүрд шинэчилнэ.
+  const onNotifications = pathname.startsWith("/account/notifications");
   useEffect(() => {
     if (!isSignedIn) return;
     let alive = true;
@@ -90,7 +92,7 @@ export function SiteHeader() {
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
     };
-  }, [isSignedIn, pathname]);
+  }, [isSignedIn, onNotifications]);
 
   return (
     <>

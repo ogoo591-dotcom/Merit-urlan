@@ -6,7 +6,7 @@ import { list, price, single, type CatalogSearchParams } from "@/features/catalo
 import { CatalogSidebar } from "@/features/catalog/components/catalog-sidebar";
 import { ProductCard } from "@/features/catalog/components/product-card";
 import { storeMeta } from "@/features/catalog/store-paths";
-import { getCatalog, getStoreCategories, getStoreOrigins } from "@/server/services/catalog/queries";
+import { getCatalog, getStoreCategories, getStoreOrigins, preloadCatalog } from "@/server/services/catalog/queries";
 import type { Availability, ProductSort, ProductType } from "@/types/catalog";
 import { formatPrice } from "@/lib/format";
 import { categoryRank, findCategory, subRank } from "@/features/catalog/category-params";
@@ -25,6 +25,7 @@ export async function CatalogView({ type, searchParams }: { type: ProductType; s
   const meta = storeMeta[type];
   // URL-д ангиллын id (?category=<id>, дээд эсвэл дэд ангилал). Зөвхөн идэвхтэй модноос хайна.
   // ?origin=<md_origin.id> — зөвхөн идэвхтэй гарал үүслийн id-г авна.
+  preloadCatalog(type);
   const [trees, origins] = await Promise.all([getStoreCategories(), getStoreOrigins()]);
   const tree = trees[type];
   const selected = findCategory(tree, single(searchParams.category));

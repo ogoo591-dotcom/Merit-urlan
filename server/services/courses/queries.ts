@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { buildListing, type ListingFilters } from "@/server/listing";
 import * as inviteRepo from "@/server/repository/access/telegram-invite";
 import * as userCourseRepo from "@/server/repository/access/user-course";
@@ -79,6 +81,7 @@ function toSummary(course: Course): CourseSummary {
     outcomes: course.outcomes,
     lessonCount: course.lessons.length,
     freeLessonCount: course.lessons.filter((lesson) => lesson.isFree).length,
+    hasTelegram: Boolean(course.telegramChatId || course.telegramUrl),
   };
 }
 
@@ -98,14 +101,15 @@ export async function getCourseCatalog(filters: Omit<ListingFilters, "levels">) 
   });
 }
 
-export async function getCourse(id: string): Promise<CourseDetail | null> {
+// generateMetadata ба хуудас нэг хүсэлтэд нэг л удаа уншина.
+export const getCourse = cache(async (id: string): Promise<CourseDetail | null> => {
   const course = await loadCourse(id);
   if (!course) return null;
   return {
     ...toSummary(course),
     lessons: course.lessons.filter((lesson) => lesson.isFree).map(({ id: lessonId, title, duration, isFree }) => ({ id: lessonId, title, duration, isFree })),
   };
-}
+});
 
 // Сайт дээр зөвхөн үнэгүй хичээл тоглогдоно (төлбөртэй нь Telegram-д). Бусад үед null.
 export async function getLessonVideo(courseId: string, lessonId: string): Promise<string | null> {

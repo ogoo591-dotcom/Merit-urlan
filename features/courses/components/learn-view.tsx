@@ -20,7 +20,8 @@ type Props = {
   // Төлбөр админы шалгалтад хүлээгдэж байна.
   paymentPending?: boolean;
   // Telegram группт байгаа төлбөртэй хичээлийн тоо, худалдаж авсан бол группын линк.
-  telegramLessons: number;
+  // null бол Telegram-ын хэсэг харагдахгүй.
+  telegramLabel: string | null;
   telegramAccess: TelegramAccess;
 };
 
@@ -47,7 +48,7 @@ function VideoPlayer({ url, title }: { url: string; title: string }) {
 
 const price = (value: number) => `${value.toLocaleString("en-US")}₮`;
 
-export function LearnView({ course, lessons, currentId, videoUrl, owned, paymentPending = false, telegramLessons, telegramAccess }: Props) {
+export function LearnView({ course, lessons, currentId, videoUrl, owned, paymentPending = false, telegramLabel, telegramAccess }: Props) {
   const index = lessons.findIndex((lesson) => lesson.id === currentId);
   const current = lessons[index];
   const previous = lessons[index - 1];
@@ -137,10 +138,10 @@ export function LearnView({ course, lessons, currentId, videoUrl, owned, payment
             );
           })}
         </ol>
-        {telegramLessons ? (
+        {telegramLabel ? (
           <div className="space-y-3 border-t border-[#f1ebe5] p-4">
             <p className="flex items-center gap-2 px-1 text-[12px] font-semibold text-[#2f2420]">
-              <Send aria-hidden className="h-4 w-4 text-[#229ed9]" /> +{telegramLessons} хичээл Telegram-д
+              <Send aria-hidden className="h-4 w-4 text-[#229ed9]" /> {telegramLabel}
             </p>
             {owned ? (
               <TelegramJoin access={telegramAccess} />
