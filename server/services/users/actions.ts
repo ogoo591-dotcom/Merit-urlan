@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/cache";
 
 import { saveDeliveryDetails, saveProfile } from "@/server/services/users/service";
 import { districts, phonePattern, type DeliveryAddress } from "@/types/users";
@@ -34,6 +35,9 @@ export async function updateProfile(_state: ProfileState, formData: FormData): P
     console.error("Профайл хадгалахад алдаа", error);
     return { error: "Хадгалж чадсангүй. Дахин оролдоно уу." };
   }
+  // Харах горим болон checkout-ийн урьдчилан бөглөлт шинэ утгаа авна.
+  revalidatePath("/account/profile");
+  revalidatePath("/checkout");
   return { ok: true };
 }
 
