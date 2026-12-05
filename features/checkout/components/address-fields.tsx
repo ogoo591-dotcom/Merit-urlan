@@ -1,3 +1,8 @@
+"use client";
+
+import { useState } from "react";
+
+import { DropdownSelect } from "@/components/common/dropdown-select";
 import { FieldError } from "@/components/common/field-error";
 import { districts, type DeliveryAddress } from "@/types/users";
 
@@ -25,24 +30,24 @@ export function AddressFields({
   required?: boolean;
   errors?: Record<string, string>;
 }) {
+  const [district, setDistrict] = useState(value?.district ?? "");
+  // Заавал биш (профайл) үед сонголтоо арилгаж болно. Checkout дүүргийг submitInfo-д шалгана.
+  const districtOptions = [...(required ? [] : [{ value: "", label: "Сонгох" }]), ...districts.map((item) => ({ value: item, label: item }))];
+
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-[1.4fr_1fr] gap-3">
         <div>
-          <label htmlFor={`${idPrefix}-district`} className={labelClass}>Дүүрэг</label>
-          <select
-            id={`${idPrefix}-district`}
+          <span id={`${idPrefix}-district-label`} className={labelClass}>Дүүрэг</span>
+          <DropdownSelect
             name="district"
-            required={required}
-            aria-invalid={!!errors.district}
-            defaultValue={value?.district ?? ""}
+            value={district}
+            onChange={setDistrict}
+            options={districtOptions}
+            invalid={!!errors.district}
+            aria-labelledby={`${idPrefix}-district-label`}
             className={inputClass}
-          >
-            <option value="" disabled={required}>Сонгох</option>
-            {districts.map((district) => (
-              <option key={district} value={district}>{district}</option>
-            ))}
-          </select>
+          />
           <FieldError message={errors.district} />
         </div>
         <div>
