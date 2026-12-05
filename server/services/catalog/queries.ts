@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { tableOffset, type Paged, type TableQuery } from "@/lib/table-query";
 import * as brandRepo from "@/server/repository/catalog/brand";
 import * as categoryRepo from "@/server/repository/catalog/category";
@@ -112,7 +114,8 @@ async function toStoreProducts(
 }
 
 // Дэлгүүрийн жагсаалт: нуусан ангилал (эсвэл эцэг нь нуусан) доторх бараа харагдахгүй. Шууд линк (getProduct) ажиллана.
-async function loadProducts(type?: ProductType) {
+// Нэг хүсэлт дотор давхар уншихгүй (React cache); CatalogView ангилалтай зэрэг эрт эхлүүлнэ (preloadCatalog).
+const loadProducts = cache(async (type?: ProductType) => {
   const [rows, categories] = await Promise.all([productRepo.listProducts({ type }), categoryRepo.listCategories()]);
   const byId = new Map(categories.map((category) => [category.id, category]));
   const shown = (id: string) => {
@@ -121,6 +124,10 @@ async function loadProducts(type?: ProductType) {
     return !!own?.isActive && (!parent || parent.isActive);
   };
   return toStoreProducts(rows.filter((row) => shown(row.categoryId)), categories);
+});
+
+export function preloadCatalog(type: ProductType) {
+  void loadProducts(type);
 }
 
 // ---- Ангилал ----
@@ -414,7 +421,8 @@ export async function getAdminProduct(id: string): Promise<StoreProduct | null> 
   return row ? (await toStoreProducts([row]))[0] : null;
 }
 
-export async function getProduct(id: string): Promise<StoreProduct | null> {
+// generateMetadata ба хуудас нэг хүсэлтэд нэг л удаа уншина.
+export const getProduct = cache(async (id: string): Promise<StoreProduct | null> => {
   const row = await productRepo.findProduct(id);
   return row ? (await toStoreProducts([row]))[0] : null;
-}
+});

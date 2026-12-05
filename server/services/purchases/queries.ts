@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import * as userCourseRepo from "@/server/repository/access/user-course";
 import * as userPatternRepo from "@/server/repository/access/user-pattern";
 import type { Purchase } from "@/types/purchases";
@@ -17,9 +19,10 @@ export async function getPurchasedPatternIds(userId: string | null): Promise<str
   return (await userPatternRepo.listUserPatterns({ userId })).map((row) => row.patternId);
 }
 
-export async function hasAccess(userId: string | null, courseId: string) {
+// Хуудас ба getCourseTelegramAccess нэг хүсэлтэд давхар шалгахгүй.
+export const hasAccess = cache(async (userId: string | null, courseId: string) => {
   return userId ? userCourseRepo.hasUserCourse(userId, courseId) : false;
-}
+});
 
 export async function hasPatternAccess(userId: string | null, patternId: string) {
   return userId ? userPatternRepo.hasUserPattern(userId, patternId) : false;

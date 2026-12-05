@@ -1,14 +1,11 @@
 import { Hourglass } from "lucide-react";
 import Link from "next/link";
 
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
 
 // Хаалттай хэсгийн хуудас (lib/site-config.ts-ийн тохиргоогоор).
 export function ComingSoonPage({ title }: { title: string }) {
   return (
     <>
-      <SiteHeader />
       <main className="flex min-h-[calc(100svh-var(--header-h,130px))] items-center justify-center bg-[#fcf6f0] px-6 py-16">
         <div className="max-w-[460px] text-center">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#f7e9ec] text-[#a24456]">
@@ -25,7 +22,6 @@ export function ComingSoonPage({ title }: { title: string }) {
           </Link>
         </div>
       </main>
-      <SiteFooter />
     </>
   );
 }

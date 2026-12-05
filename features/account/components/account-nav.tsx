@@ -1,13 +1,14 @@
 "use client";
 
 import { useClerk } from "@clerk/nextjs";
-import { Bell, LogOut, ShoppingBag, UserRound } from "lucide-react";
+import { Bell, History, LogOut, ShoppingBag, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const links = [
   { href: "/account/profile", label: "Хувийн мэдээлэл", icon: UserRound },
   { href: "/account/orders", label: "Миний захиалгууд", icon: ShoppingBag },
+  { href: "/account/order-history", label: "Захиалгын түүх", icon: History },
   { href: "/account/notifications", label: "Мэдэгдэл", icon: Bell },
 ];
 

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, ilike, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/server/db/client";
 import { mdOrder } from "@/server/db/schema";
@@ -60,6 +60,11 @@ export async function listOrdersPage(
 // Статус бүрийн тоо (табын тоо) — хайлттай бол хайлтын үр дүнгээс.
 export function countOrdersByStatus(search?: string, db: DbExecutor = getDb()): Promise<Array<{ status: OrderStatus; count: number }>> {
   return db.select({ status: mdOrder.status, count: count() }).from(mdOrder).where(searchWhere(search)).groupBy(mdOrder.status);
+}
+
+export function listOrdersByIds(ids: number[], db: DbExecutor = getDb()): Promise<OrderRow[]> {
+  if (ids.length === 0) return Promise.resolve([]);
+  return db.select().from(mdOrder).where(inArray(mdOrder.id, ids));
 }
 
 export async function findOrder(id: number, db: DbExecutor = getDb()): Promise<OrderRow | null> {

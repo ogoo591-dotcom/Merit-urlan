@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Lock, PlayCircle, Send } from "lucide-react";
+import { Lock, PlayCircle, Send } from "lucide-react";
 import Link from "next/link";
 
 import { purchaseCourse } from "@/server/services/payments/actions";
@@ -20,7 +20,8 @@ type Props = {
   // Төлбөр админы шалгалтад хүлээгдэж байна.
   paymentPending?: boolean;
   // Telegram группт байгаа төлбөртэй хичээлийн тоо, худалдаж авсан бол группын линк.
-  telegramLessons: number;
+  // null бол Telegram-ын хэсэг харагдахгүй.
+  telegramLabel: string | null;
   telegramAccess: TelegramAccess;
 };
 
@@ -47,7 +48,7 @@ function VideoPlayer({ url, title }: { url: string; title: string }) {
 
 const price = (value: number) => `${value.toLocaleString("en-US")}₮`;
 
-export function LearnView({ course, lessons, currentId, videoUrl, owned, paymentPending = false, telegramLessons, telegramAccess }: Props) {
+export function LearnView({ course, lessons, currentId, videoUrl, owned, paymentPending = false, telegramLabel, telegramAccess }: Props) {
   const index = lessons.findIndex((lesson) => lesson.id === currentId);
   const current = lessons[index];
   const previous = lessons[index - 1];
@@ -57,9 +58,8 @@ export function LearnView({ course, lessons, currentId, videoUrl, owned, payment
     <div className="mx-auto grid w-full max-w-[1600px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[1fr_380px] lg:px-[60px] lg:py-10">
       {/* Зүүн: видео тоглуулагч */}
       <div className="min-w-0">
-        <Link href={`/courses/${course.id}`} className="inline-flex items-center gap-1.5 text-[12px] text-[#7a6b63] hover:text-[#a24456]">
-          <ArrowLeft aria-hidden className="h-4 w-4" />
-          {course.title}
+        <Link href={`/courses/${course.id}`} className="inline-flex items-center rounded-full border border-[#e3d6cb] bg-white px-4 py-2 text-[12px] font-semibold text-[#2f2420] transition hover:border-[#a24456] hover:text-[#a24456]">
+          Буцах
         </Link>
 
         <div className="mt-4 aspect-video overflow-hidden rounded-[20px] bg-[#1c1513]">
@@ -88,15 +88,15 @@ export function LearnView({ course, lessons, currentId, videoUrl, owned, payment
 
         <div className="mt-6 flex justify-between gap-3 border-t border-[#eadfd5] pt-5">
           {previous ? (
-            <Link href={`?lesson=${previous.id}`} className="inline-flex items-center gap-2 text-[12px] font-medium text-[#4a3b35] hover:text-[#a24456]">
-              <ArrowLeft aria-hidden className="h-4 w-4" /> Өмнөх
+            <Link href={`?lesson=${previous.id}`} className="inline-flex items-center rounded-full border border-[#e3d6cb] bg-white px-4 py-2 text-[12px] font-semibold text-[#2f2420] transition hover:border-[#a24456] hover:text-[#a24456]">
+              Өмнөх хичээл
             </Link>
           ) : (
             <span />
           )}
           {next ? (
-            <Link href={`?lesson=${next.id}`} className="inline-flex items-center gap-2 text-[12px] font-medium text-[#4a3b35] hover:text-[#a24456]">
-              Дараагийн хичээл <ArrowRight aria-hidden className="h-4 w-4" />
+            <Link href={`?lesson=${next.id}`} className="inline-flex items-center rounded-full bg-[#a24456] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-[#8a3748]">
+              Дараагийн хичээл
             </Link>
           ) : null}
         </div>
@@ -138,10 +138,10 @@ export function LearnView({ course, lessons, currentId, videoUrl, owned, payment
             );
           })}
         </ol>
-        {telegramLessons ? (
+        {telegramLabel ? (
           <div className="space-y-3 border-t border-[#f1ebe5] p-4">
             <p className="flex items-center gap-2 px-1 text-[12px] font-semibold text-[#2f2420]">
-              <Send aria-hidden className="h-4 w-4 text-[#229ed9]" /> +{telegramLessons} хичээл Telegram-д
+              <Send aria-hidden className="h-4 w-4 text-[#229ed9]" /> {telegramLabel}
             </p>
             {owned ? (
               <TelegramJoin access={telegramAccess} />

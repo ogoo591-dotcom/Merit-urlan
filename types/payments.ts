@@ -7,6 +7,8 @@
 //    захиалга төлөгдсөн болж, сургалт/схем нээгдэн, хэрэглэгчид мэдэгдэл очно.
 // QPay merchant гэрээ хийгдсэний дараа 2-р алхмыг QPay invoice + callback-аар сольж, 3-р алхам автомат болно.
 
+import type { OrderStatus } from "@/types/orders";
+
 export type PaymentStatus = "pending" | "approved" | "rejected";
 
 export const paymentStatusLabel: Record<PaymentStatus, string> = {
@@ -18,6 +20,12 @@ export const paymentStatusLabel: Record<PaymentStatus, string> = {
 // Админы төлбөрийн хүснэгтийн эрэмбэлэх баганууд.
 export const adminPaymentSorts = ["createdAt", "amount"] as const;
 export type AdminPaymentSort = (typeof adminPaymentSorts)[number];
+
+// «Захиалгын түүх»: order = барааны захиалга, digital = сургалт/схем.
+export type PaymentKind = "order" | "digital";
+export const accountPaymentSorts = ["createdAt", "amount"] as const;
+export type AccountPaymentSort = (typeof accountPaymentSorts)[number];
+export type PaymentHistoryRow = Payment & { orderStatus?: OrderStatus };
 
 export const paymentStatusTone: Record<PaymentStatus, string> = {
   pending: "bg-[#fdf0dc] text-[#9a6412]",
@@ -48,6 +56,8 @@ export type Payment = {
   amount: number;
   status: "pending" | "approved" | "rejected";
   orderId?: number;
+  // Хэрэглэгч шилжүүлэх үед харагдаж байсан данс (хуучин төлбөрт байхгүй).
+  bankAccount?: { bankName: string; accountNumber: string };
   courseIds: string[];
   patternIds: string[];
   // Админ, хэрэглэгчид харагдах товч тайлбар ("Захиалга #1023, Хүүхдийн багц").

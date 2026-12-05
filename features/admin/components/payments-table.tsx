@@ -28,7 +28,16 @@ const paymentId = (payment: Payment) => payment.id;
 const columns = helper.columns([
   helper.accessor("code", {
     header: "Гүйлгээний утга",
-    cell: ({ getValue }) => <span className="font-mono text-[13px] font-semibold text-primary">{getValue()}</span>,
+    cell: ({ row }) => (
+      <div>
+        <span className="font-mono text-[13px] font-semibold text-primary">{row.original.code}</span>
+        {row.original.bankAccount ? (
+          <span className="block text-[11px] whitespace-nowrap text-muted-foreground">
+            {row.original.bankAccount.bankName} · {row.original.bankAccount.accountNumber}
+          </span>
+        ) : null}
+      </div>
+    ),
   }),
   helper.accessor("createdAt", {
     header: "Огноо",
