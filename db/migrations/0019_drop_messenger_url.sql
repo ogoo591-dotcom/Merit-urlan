@@ -1,0 +1,1 @@
+ALTER TABLE "md_site_setting" DROP COLUMN "messenger_url";

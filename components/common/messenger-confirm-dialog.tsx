@@ -3,11 +3,13 @@
 import { MessageCircle } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { MESSENGER_URL } from "@/lib/site-config";
+import { useSiteSettings } from "@/components/providers/site-settings-provider";
+import { chatUrl } from "@/types/settings";
 
 // "Чат руу шилжих үү?" жижиг цонх. "Тийм" дарахад Messenger шинэ таб дээр нээгдэнэ.
 export function MessengerConfirmDialog({ onClose }: { onClose: () => void }) {
   const confirmRef = useRef<HTMLAnchorElement>(null);
+  const url = chatUrl(useSiteSettings());
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -49,7 +51,7 @@ export function MessengerConfirmDialog({ onClose }: { onClose: () => void }) {
           </button>
           <a
             ref={confirmRef}
-            href={MESSENGER_URL}
+            href={url || undefined}
             target="_blank"
             rel="noreferrer"
             onClick={onClose}

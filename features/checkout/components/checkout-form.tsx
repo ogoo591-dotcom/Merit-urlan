@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
 
-import { AddressFields, readAddressFields } from "@/features/checkout/components/address-fields";
+import { AddressFields, initialAddressState, readAddressFields, type AddressState } from "@/features/checkout/components/address-fields";
 import { CartLineRow, SelectAllRow } from "@/features/cart/components/cart-lines";
 import { useCart } from "@/features/cart/components/cart-provider";
 import { checkCart, placeOrder } from "@/server/services/orders/actions";
@@ -14,7 +14,7 @@ import { saveCheckoutDetails } from "@/server/services/users/actions";
 import { BankTransferDialog } from "@/features/checkout/components/bank-transfer-dialog";
 import { useData } from "@/hooks/use-data";
 import { formatPrice } from "@/lib/format";
-import { cartLineKey, formatOrderAddress, type Order } from "@/types/orders";
+import { cartLineKey, deliveryFeeFor, formatOrderAddress, type Order } from "@/types/orders";
 import { newPaymentCode, type PaymentInvoice } from "@/types/payments";
 import type { DeliveryAddress } from "@/types/users";
 
@@ -22,7 +22,7 @@ type Props = {
   defaults: { name: string; phone: string; address: DeliveryAddress | null };
 };
 
-type PendingOrder = Pick<Order, "customer" | "address" | "note">;
+type PendingOrder = Pick<Order, "customer" | "address">;
 
 const inputClass =
   "w-full rounded-[14px] border border-[#eadfd5] bg-white px-4 py-3 text-[13px] text-[#2f2420] outline-none transition focus:border-[#a24456]";
@@ -43,18 +43,23 @@ export function CheckoutForm({ defaults }: Props) {
   const [paying, setPaying] = useState(false);
   const [placed, setPlaced] = useState<{ orderId?: number } | null>(null);
   const [payError, setPayError] = useState<string>();
+  const [address, setAddress] = useState<AddressState>(() => initialAddressState(defaults.address));
+  const [locationError, setLocationError] = useState<string>();
 
   const productLines = selectedItems.filter((item) => item.kind !== "course");
   const courseIds = selectedItems.filter((item) => item.kind === "course").map((item) => item.slug.replace(/^course:/, ""));
   const needsDelivery = productLines.length > 0;
+  // Орон нутаг болон Налайх, Багануур, Багахангайд хүргэлт түр хаалттай (сервер ч хорино).
+  const deliveryClosed = needsDelivery && (address.region === "countryside" || (!!address.district && deliveryFeeFor(address.district) === null));
+  const district = address.region === "ub" ? address.district : "";
   const cart = productLines.map((item) => ({ id: item.productId ?? item.slug, ...(item.variantId ? { variantId: item.variantId } : {}), quantity: item.quantity }));
-  const cartKey = JSON.stringify([cart, courseIds]);
+  const cartKey = JSON.stringify([cart, courseIds, district]);
 
-  // Сагсыг одоогийн үнэ, үлдэгдэлтэй тулгаж, асуудлыг төлбөрөөс өмнө харуулна.
+  // Сагсыг одоогийн үнэ, үлдэгдэл, хүргэлтийн төлбөртэй тулгаж, асуудлыг төлбөрөөс өмнө харуулна.
   const { data: check } = useData(
     useCallback(() => {
-      const [products, courses] = JSON.parse(cartKey) as [typeof cart, string[]];
-      return checkCart(products, courses);
+      const [products, courses, selectedDistrict] = JSON.parse(cartKey) as [typeof cart, string[], string];
+      return checkCart(products, courses, selectedDistrict);
     }, [cartKey]),
   );
   const subtotal = selectedItems.reduce((sum, item) => sum + item.priceValue * item.quantity, 0);
@@ -65,6 +70,7 @@ export function CheckoutForm({ defaults }: Props) {
   const submitInfo = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(undefined);
+    if (deliveryClosed) return;
     const formData = new FormData(event.currentTarget);
     const name = String(formData.get("name") ?? "").trim();
     const phone = String(formData.get("phone") ?? "").trim();
@@ -74,14 +80,18 @@ export function CheckoutForm({ defaults }: Props) {
       setFormError(needsDelivery ? "Нэр, утас (8+ оронтой), хүргэлтийн хаягаа бүрэн бөглөнө үү." : "Нэр, утсаа (8+ оронтой) бөглөнө үү.");
       return;
     }
+    if (needsDelivery && !deliveryAddress.location) {
+      setLocationError("Газрын зураг дээр байршлаа тэмдэглэнэ үү.");
+      return;
+    }
     if (needsDelivery && formData.get("saveAddress")) void saveCheckoutDetails({ phone, address: deliveryAddress });
-    setPending({ customer: { name, phone }, address: deliveryAddress, note: String(formData.get("note") ?? "").trim() });
+    setPending({ customer: { name, phone }, address: deliveryAddress });
     setStep("payment");
   };
 
   const startPayment = async () => {
     setFormError(undefined);
-    const latest = await checkCart(cart, courseIds);
+    const latest = await checkCart(cart, courseIds, pending?.address.district);
     if (latest.errors.length) {
       setFormError(latest.errors[0]);
       return;
@@ -96,7 +106,7 @@ export function CheckoutForm({ defaults }: Props) {
     setPaying(true);
     setPayError(undefined);
     // Сервер үнэ, үлдэгдлийг дахин тулгаж захиалга + хүлээгдэж буй төлбөр үүсгэнэ, админд мэдэгдэнэ.
-    const result = await placeOrder({ ...pending, code: invoice.code, cart, courses: courseIds }).catch(() => ({
+    const result = await placeOrder({ ...pending, note: "", code: invoice.code, cart, courses: courseIds }).catch(() => ({
       ok: false as const,
       error: "Илгээж чадсангүй. Дахин оролдоно уу.",
     }));
@@ -181,7 +191,7 @@ export function CheckoutForm({ defaults }: Props) {
             {needsDelivery ? (
               <div className="flex items-center justify-between border-b border-[#f1ebe5] py-4 text-[12px] text-[#7a6b63]">
                 <span>Хүргэлт</span>
-                <span>Захиалга баталгаажуулах үед мэдэгдэнэ</span>
+                <span>{check?.deliveryFee != null ? formatPrice(check.deliveryFee) : deliveryClosed ? "—" : "Дүүргээ сонгоно уу"}</span>
               </div>
             ) : null}
             <div className="flex items-center justify-between py-4">
@@ -193,7 +203,7 @@ export function CheckoutForm({ defaults }: Props) {
           <ul className="grid gap-3 text-[11px] text-[#7a6b63] sm:grid-cols-3">
             {[
               { icon: ShieldCheck, text: "Дансаар шилжүүлж, админ баталгаажуулна" },
-              { icon: Truck, text: "УБ болон орон нутагт хүргэнэ" },
+              { icon: Truck, text: "Улаанбаатар хотод хүргэнэ" },
               { icon: GraduationCap, text: "Сургалт төлбөрийн дараа шууд нээгдэнэ" },
             ].map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-2.5 rounded-2xl bg-white/70 px-4 py-3 ring-1 ring-[#eadfd5]">
@@ -261,11 +271,21 @@ export function CheckoutForm({ defaults }: Props) {
                   <p className="flex items-center gap-2 text-[12px] font-semibold text-[#2f2420]">
                     <Truck aria-hidden className="h-4 w-4 text-[#a24456]" /> Хүргэлтийн хаяг {required}
                   </p>
-                  <AddressFields value={pending?.address.detail ? pending.address : defaults.address} idPrefix="checkout" />
-                  <label className="flex items-center gap-2.5 text-[12px] text-[#4a3b35]">
-                    <input type="checkbox" name="saveAddress" defaultChecked className="h-4 w-4 accent-[#a24456]" />
-                    Утас, хаягаа профайлдаа хадгалах
-                  </label>
+                  <AddressFields
+                    value={pending?.address.detail ? pending.address : defaults.address}
+                    idPrefix="checkout"
+                    errors={locationError ? { location: locationError } : {}}
+                    onChange={(next) => {
+                      setAddress(next);
+                      if (next.location) setLocationError(undefined);
+                    }}
+                  />
+                  {deliveryClosed ? null : (
+                    <label className="flex items-center gap-2.5 text-[12px] text-[#4a3b35]">
+                      <input type="checkbox" name="saveAddress" defaultChecked className="h-4 w-4 accent-[#a24456]" />
+                      Утас, хаягаа профайлдаа хадгалах
+                    </label>
+                  )}
                 </div>
               ) : (
                 <p className="rounded-[16px] bg-[#f7e9ec] px-4 py-3 text-[12px] leading-relaxed text-[#8a3748]">
@@ -273,23 +293,11 @@ export function CheckoutForm({ defaults }: Props) {
                 </p>
               )}
 
-              <div>
-                <label htmlFor="checkout-note" className={labelClass}>Нэмэлт мэдээлэл</label>
-                <textarea
-                  id="checkout-note"
-                  name="note"
-                  rows={4}
-                  defaultValue={pending?.note}
-                  placeholder={needsDelivery ? "Өнгө, нэр хатгуулах, хүргэлтийн цаг гэх мэт" : "Асуух зүйл байвал бичээрэй"}
-                  className={inputClass}
-                />
-              </div>
-
               {formError ? <p className="rounded-xl bg-[#fbeaea] px-4 py-3 text-[12px] text-[#a33a3a]">{formError}</p> : null}
 
               <button
                 type="submit"
-                disabled={!selectedItems.length || errors.length > 0}
+                disabled={!selectedItems.length || errors.length > 0 || deliveryClosed}
                 className="w-full rounded-2xl bg-[#3d302c] px-6 py-4 text-[13px] font-semibold text-white transition hover:bg-[#2f2420] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Үргэлжлүүлэх
@@ -303,7 +311,6 @@ export function CheckoutForm({ defaults }: Props) {
                   { label: "Нэр", value: pending.customer.name },
                   { label: "Утас", value: pending.customer.phone },
                   ...(needsDelivery ? [{ label: "Хаяг", value: formatOrderAddress(pending.address) }] : []),
-                  ...(pending.note ? [{ label: "Нэмэлт", value: pending.note }] : []),
                 ].map((row) => (
                   <div key={row.label} className="flex gap-4 py-3.5">
                     <dt className="w-16 shrink-0 text-[#9c8c84]">{row.label}</dt>

@@ -17,6 +17,8 @@ Merit урлан — гар урлалын (crochet, amigurumi) бизнес. 5 
 ```
 app/                 ЗӨВХӨН route (page, layout, route.ts). Бизнес логик, actions.ts энд байхгүй.
   (auth)/            sign-in, sign-up, sso-callback (route group — URL өөрчлөгдөхгүй)
+  (site)/            нийтийн сайт: layout = SiteHeader (шилжихэд remount хийгдэхгүй). Хуудсанд header/footer БҮҮ нэм.
+    (main)/            layout = SiteFooter; бүх нийтийн хуудас энд. courses/[id]/learn нь (main)-аас гадна (footer-гүй).
 server/              BACKEND бүхэлдээ (файл бүр "server-only"; actions.ts нь "use server")
   services/<модуль>/ catalog, courses, patterns, orders, payments, purchases, notifications, feedback, settings — ЗӨВХӨН бизнес логик, SQL байхгүй
     queries.ts         repository-оос уншаад types/-ийн хэлбэр рүү хөрвүүлнэ (RSC page шууд дуудна)

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useId, useState } from "react";
 
 import { FeedbackDialog } from "@/features/feedback/components/feedback-dialog";
-import { MESSENGER_URL } from "@/lib/site-config";
+import { useSiteSettings } from "@/components/providers/site-settings-provider";
+import { chatUrl } from "@/types/settings";
 
 const faqs = [
   {
@@ -140,6 +141,7 @@ function FaqItem({
 export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const messengerUrl = chatUrl(useSiteSettings());
   const hiddenCount = faqs.length - visibleCount;
 
   const renderItem = (index: number) => (
@@ -167,21 +169,23 @@ export function FaqSection() {
             Захиалга, хүргэлт, арчилгаа болон сургалттай холбоотой хамгийн их асуудаг асуултуудад хариуллаа.
           </p>
           <div className="mt-10 grid grid-cols-2 gap-3">
-            <Link
-              href={MESSENGER_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#efe0d6] bg-[#fdf7f1] p-3 transition hover:border-[#a24456]"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ecd3dd] text-[#2f2420]">
-                <QuestionIcon />
-              </span>
-              <span className="min-w-0 text-[11px] leading-snug text-[#7a6b63]">
-                Асуулт байна уу?
-                <br />
-                <span className="font-semibold text-[#2f2420]">Messenger-ээр</span>
-              </span>
-            </Link>
+            {messengerUrl ? (
+              <Link
+                href={messengerUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#efe0d6] bg-[#fdf7f1] p-3 transition hover:border-[#a24456]"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ecd3dd] text-[#2f2420]">
+                  <QuestionIcon />
+                </span>
+                <span className="min-w-0 text-[11px] leading-snug text-[#7a6b63]">
+                  Асуулт байна уу?
+                  <br />
+                  <span className="font-semibold text-[#2f2420]">Messenger-ээр</span>
+                </span>
+              </Link>
+            ) : null}
             <FeedbackDialog />
           </div>
         </div>

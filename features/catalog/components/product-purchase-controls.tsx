@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSiteSettings } from "@/components/providers/site-settings-provider";
 import { useCart } from "@/features/cart/components/cart-provider";
 
 type Props = {
@@ -11,6 +12,7 @@ export function ProductPurchaseControls({ item }: Props) {
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const { addItem } = useCart();
+  const { facebookUrl } = useSiteSettings();
 
   function addToCart() {
     addItem(item, quantity);
@@ -30,9 +32,11 @@ export function ProductPurchaseControls({ item }: Props) {
         <button type="button" onClick={addToCart} disabled={item.stock < 1} className="rounded-[1.4rem] bg-[#a24456] px-8 py-5 text-[12px] font-bold text-white transition hover:bg-[#8a3748] disabled:cursor-not-allowed disabled:opacity-50">
           {item.stock < 1 ? "Дууссан" : added ? "✓ Сагсанд нэмлээ" : "🧺 Сагслах"}
         </button>
-        <a href="https://www.facebook.com/meriturlan" target="_blank" rel="noreferrer" className="flex items-center justify-center rounded-[1.4rem] bg-[#3d302c] px-8 py-5 text-center text-[12px] font-semibold text-white transition hover:bg-[#2f2420]">
-          Захиалгын талаар асуух
-        </a>
+        {facebookUrl ? (
+          <a href={facebookUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center rounded-[1.4rem] bg-[#3d302c] px-8 py-5 text-center text-[12px] font-semibold text-white transition hover:bg-[#2f2420]">
+            Захиалгын талаар асуух
+          </a>
+        ) : null}
       </div>
       <div className="mt-8 flex items-center justify-between rounded-[1.7rem] border border-[#dfe3e6] px-6 py-7">
         <span className="text-[12px] font-semibold text-[#495057]">Нийт дүн:</span>

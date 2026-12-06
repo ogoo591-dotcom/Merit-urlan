@@ -7,7 +7,8 @@ import { validateCart } from "@/server/services/orders/service";
 import { hasPendingPayment } from "@/server/services/payments/queries";
 import { isValidPaymentCode, submitCheckout } from "@/server/services/payments/service";
 import { hasAccess } from "@/server/services/purchases/queries";
-import type { CartInput, Order } from "@/types/orders";
+import { deliveryFeeFor, type CartInput, type Order } from "@/types/orders";
+import { cleanGeoPoint, COUNTRYSIDE, districts } from "@/types/users";
 
 const cleanCart = (cart: CartInput): CartInput =>
   (Array.isArray(cart) ? cart : [])
@@ -47,14 +48,17 @@ async function checkCourses(courseIds: string[], userId: string | null) {
 }
 
 // Бараа + сургалтыг нэг дор шалгана (төлбөрөөс өмнө).
-export async function checkCart(cart: CartInput, courses: string[] = []) {
+// deliveryFee: бараа байхгүй бол 0, дүүрэг сонгоогүй эсвэл хүргэлтгүй дүүрэг бол null (нийтэд орохгүй).
+export async function checkCart(cart: CartInput, courses: string[] = [], district = "") {
   const { userId } = await auth();
   const [products, courseCheck] = await Promise.all([validateCart(cleanCart(cart)), checkCourses(cleanCourses(courses), userId)]);
+  const deliveryFee = products.lines.length ? deliveryFeeFor(String(district)) : 0;
   return {
     lines: products.lines,
     courseLines: courseCheck.lines,
     errors: [...products.errors, ...courseCheck.errors],
-    total: products.total + courseCheck.total,
+    deliveryFee,
+    total: products.total + courseCheck.total + (deliveryFee ?? 0),
   };
 }
 
@@ -79,15 +83,19 @@ export async function placeOrder(input: {
     district: String(input.address?.district ?? "").trim().slice(0, 60),
     khoroo: String(input.address?.khoroo ?? "").trim().slice(0, 20),
     detail: String(input.address?.detail ?? "").trim().slice(0, 400),
+    location: cleanGeoPoint(input.address?.location),
   };
   const cart = cleanCart(input.cart);
   const needsDelivery = cart.length > 0;
-  if (!customer.name || !/^[0-9+\s-]{8,}$/.test(customer.phone) || (needsDelivery && (!address.district || !address.detail))) {
+  if (needsDelivery && address.district === COUNTRYSIDE) return { ok: false, error: "Орон нутгийн хүргэлт удахгүй нэмэгдэнэ." };
+  if (!customer.name || !/^[0-9+\s-]{8,}$/.test(customer.phone) || (needsDelivery && (!districts.includes(address.district) || !address.detail))) {
     return {
       ok: false,
       error: needsDelivery ? "Нэр, утас (8+ оронтой), хүргэлтийн хаягаа бүрэн бөглөнө үү." : "Нэр, утсаа (8+ оронтой) бөглөнө үү.",
     };
   }
+  if (needsDelivery && deliveryFeeFor(address.district) === null) return { ok: false, error: "Энэ дүүрэгт хүргэлт одоогоор боломжгүй." };
+  if (needsDelivery && !address.location) return { ok: false, error: "Газрын зураг дээр байршлаа тэмдэглэнэ үү." };
 
   const [check, courseCheck] = await Promise.all([validateCart(cart), checkCourses(cleanCourses(input.courses), userId)]);
   const errors = [...check.errors, ...courseCheck.errors];
