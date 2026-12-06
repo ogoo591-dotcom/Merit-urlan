@@ -113,6 +113,20 @@
       "when": 1796492069830,
       "tag": "0015_bank_account",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796532705678,
+      "tag": "0016_delivery_location",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796534342125,
+      "tag": "0017_delivery_fee",
+      "breakpoints": true
     }
   ]
 }

@@ -7,7 +7,7 @@ import { mdAddress } from "@/server/db/schema";
 
 // md_address
 export type Address = typeof mdAddress.$inferSelect;
-type AddressFields = Pick<Address, "district" | "khoroo" | "detail">;
+type AddressFields = Pick<Address, "district" | "khoroo" | "detail" | "lat" | "lng">;
 
 export async function findDefaultAddress(personId: string, db: DbExecutor = getDb()): Promise<Address | null> {
   const [address] = await db

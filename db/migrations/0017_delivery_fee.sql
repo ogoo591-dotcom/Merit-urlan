@@ -1,0 +1,2 @@
+ALTER TABLE "md_order" ADD COLUMN "delivery_fee" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "md_order" ADD CONSTRAINT "md_order_delivery_fee_check" CHECK ("md_order"."delivery_fee" >= 0);

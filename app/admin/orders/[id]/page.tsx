@@ -9,6 +9,7 @@ import { requireAdmin } from "@/server/auth";
 import { getOrder } from "@/server/services/orders/queries";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { cartLineKey, formatOrderAddress, orderStatusLabel, orderStatusTone } from "@/types/orders";
+import { googleMapsUrl } from "@/types/users";
 
 const dateInputValue = (iso?: string) =>
   iso ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar" }).format(new Date(iso)) : "";
@@ -49,6 +50,12 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                 </li>
               ))}
             </ul>
+            {order.deliveryFee ? (
+              <div className="mt-3 flex justify-between border-t border-border pt-4 text-[12px]">
+                <span className="text-muted-foreground">Хүргэлт</span>
+                <span>{formatPrice(order.deliveryFee)}</span>
+              </div>
+            ) : null}
             <div className="mt-3 flex justify-between border-t border-border pt-4 text-[13px]">
               <span className="text-muted-foreground">
                 Нийт ({order.payment.provider === "qpay" ? "QPay" : "Дансаар"} · {order.payment.transactionId}
@@ -88,6 +95,18 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                 <div>
                   <dt className="sr-only">Хаяг</dt>
                   <dd>{formatOrderAddress(order.address)}</dd>
+                  {order.address.location ? (
+                    <dd className="mt-1">
+                      <a
+                        href={googleMapsUrl(order.address.location)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-primary hover:underline"
+                      >
+                        Газрын зураг дээр харах
+                      </a>
+                    </dd>
+                  ) : null}
                 </div>
               </div>
               {order.note ? (

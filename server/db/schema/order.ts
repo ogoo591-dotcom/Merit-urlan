@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../columns";
 import { mdProduct, mdProductVariant } from "./catalog";
@@ -19,7 +19,10 @@ export const mdOrder = pgTable(
     addressDistrict: text().notNull(),
     addressKhoroo: text().notNull().default(""),
     addressDetail: text().notNull(),
+    addressLat: doublePrecision(),
+    addressLng: doublePrecision(),
     note: text().notNull().default(""),
+    deliveryFee: integer().notNull().default(0),
     total: integer().notNull(),
     status: text().$type<OrderStatus>().notNull().default("received"),
     readyBy: date({ mode: "string" }),
@@ -27,6 +30,8 @@ export const mdOrder = pgTable(
   },
   (t) => [
     check("md_order_total_check", sql`total >= 0`),
+    check("md_order_delivery_fee_check", sql`${t.deliveryFee} >= 0`),
+    check("md_order_location_check", sql`(${t.addressLat} is null) = (${t.addressLng} is null)`),
     index().on(t.userId),
     index().on(t.status, t.createdAt),
   ],

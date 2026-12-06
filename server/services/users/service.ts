@@ -67,6 +67,8 @@ async function ensureUserRow(userId: string) {
 }
 
 // /account/profile: хувийн мэдээлэл + үндсэн хаяг нэг transaction-д. Хаяг null бол үндсэн хаягийг устгана.
+const toAddressRow = ({ location, ...text }: DeliveryAddress) => ({ ...text, lat: location?.lat ?? null, lng: location?.lng ?? null });
+
 export async function saveProfile(
   userId: string,
   input: { lastName: string; firstName: string; phone: string; address: DeliveryAddress | null },
@@ -74,7 +76,7 @@ export async function saveProfile(
   await ensureUserRow(userId);
   await transaction(async (tx) => {
     const person = await personRepo.upsertPerson(userId, { lastName: input.lastName, firstName: input.firstName, phone: input.phone }, tx);
-    if (input.address) await addressRepo.saveDefaultAddress(person.id, input.address, tx);
+    if (input.address) await addressRepo.saveDefaultAddress(person.id, toAddressRow(input.address), tx);
     else await addressRepo.deleteDefaultAddress(person.id, tx);
   });
 }
@@ -84,6 +86,6 @@ export async function saveDeliveryDetails(userId: string, input: { phone: string
   await ensureUserRow(userId);
   await transaction(async (tx) => {
     const person = await personRepo.upsertPerson(userId, { phone: input.phone }, tx);
-    await addressRepo.saveDefaultAddress(person.id, input.address, tx);
+    await addressRepo.saveDefaultAddress(person.id, toAddressRow(input.address), tx);
   });
 }

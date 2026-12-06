@@ -112,6 +112,12 @@ export function OrdersList({ orders, newOrderId }: { orders: Order[]; newOrderId
                   </p>
                 </li>
               ))}
+              {order.deliveryFee ? (
+                <li className="flex items-center justify-between py-3 text-[12px] text-[#7a6b63]">
+                  <span>Хүргэлт</span>
+                  <span>{formatPrice(order.deliveryFee)}</span>
+                </li>
+              ) : null}
             </ul>
 
             <p className="mt-4 text-[11px] leading-relaxed text-[#9c8c84]">

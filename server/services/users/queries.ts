@@ -18,6 +18,13 @@ export async function getMyProfile(userId: string): Promise<Profile> {
     lastName: person?.lastName ?? "",
     firstName: person?.firstName ?? "",
     phone: person?.phone ?? "",
-    address: address ? { district: address.district, khoroo: address.khoroo, detail: address.detail } : null,
+    address: address
+      ? {
+          district: address.district,
+          khoroo: address.khoroo,
+          detail: address.detail,
+          location: address.lat !== null && address.lng !== null ? { lat: address.lat, lng: address.lng } : null,
+        }
+      : null,
   };
 }

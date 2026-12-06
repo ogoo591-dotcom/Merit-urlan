@@ -13,7 +13,7 @@ import { transaction, type DbExecutor } from "@/server/repository/transaction";
 import { fromUbDate, toUbDate } from "@/server/shared/date";
 import { notifyCustomer } from "@/server/services/notifications/service";
 import { variantLabel } from "@/types/catalog";
-import { orderStatusLabel, type CartInput, type Order, type OrderLine, type OrderStatus } from "@/types/orders";
+import { deliveryFeeFor, orderStatusLabel, type CartInput, type Order, type OrderLine, type OrderStatus } from "@/types/orders";
 
 // Захиалга. Захиалга + төлбөрийг нэг transaction-д үүсгэх нь payments/service.ts → submitCheckout.
 
@@ -75,8 +75,11 @@ export async function createOrder(
   input: { userId: string; customer: Order["customer"]; address: Order["address"]; note: string; cart: CartInput },
   tx: DbExecutor,
 ): Promise<Order> {
-  const { lines, total, errors } = await validateCart(input.cart, tx);
+  const { lines, total: itemsTotal, errors } = await validateCart(input.cart, tx);
   if (errors.length || !lines.length) throw new Error(errors[0] ?? "Сагс хоосон байна.");
+  const deliveryFee = deliveryFeeFor(input.address.district);
+  if (deliveryFee === null) throw new Error("Энэ дүүрэгт хүргэлт одоогоор боломжгүй.");
+  const total = itemsTotal + deliveryFee;
 
   const now = new Date();
   const leadDays = Math.max(0, ...lines.filter((line) => line.madeToOrder).map((line) => line.leadDays ?? 0));
@@ -89,7 +92,10 @@ export async function createOrder(
       addressDistrict: input.address.district,
       addressKhoroo: input.address.khoroo,
       addressDetail: input.address.detail,
+      addressLat: input.address.location?.lat ?? null,
+      addressLng: input.address.location?.lng ?? null,
       note: input.note,
+      deliveryFee,
       total,
       status: "received",
       readyBy,
@@ -130,6 +136,7 @@ export async function createOrder(
     address: input.address,
     note: input.note,
     items: lines,
+    deliveryFee,
     total,
     status: "received",
     history: [{ status: "received", at: order.createdAt.toISOString() }],
