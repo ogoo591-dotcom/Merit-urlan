@@ -4,8 +4,8 @@ import { revalidateTag } from "next/cache";
 
 import { runAdminAction, runAdminForm } from "@/server/shared/admin-action";
 import { text } from "@/server/shared/form";
-import { bankAccountTag } from "@/server/services/settings/queries";
-import { activateBankAccount, deleteBankAccount, saveBankAccount } from "@/server/services/settings/service";
+import { bankAccountTag, siteSettingsTag } from "@/server/services/settings/queries";
+import { activateBankAccount, deleteBankAccount, saveBankAccount, saveSiteSettings } from "@/server/services/settings/service";
 import type { FormState } from "@/types/forms";
 
 // ---- Төлбөрийн данс ----
@@ -38,4 +38,19 @@ export async function deleteBankAccountAction(formData: FormData): Promise<void>
     if (id) await deleteBankAccount(id);
     revalidateTag(bankAccountTag);
   }, "/");
+}
+
+// ---- Холбоо барих ----
+
+export async function saveSiteSettingsAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const result = await runAdminForm(async () => {
+    await saveSiteSettings({
+      phone: text(formData, "phone", 20),
+      address: text(formData, "address", 200),
+      facebook: text(formData, "facebook", 300),
+      instagram: text(formData, "instagram", 300),
+    });
+    revalidateTag(siteSettingsTag);
+  });
+  return result ?? { ok: true };
 }

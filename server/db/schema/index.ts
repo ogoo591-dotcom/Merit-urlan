@@ -8,3 +8,4 @@ export * from "./finance";
 export * from "./access";
 export * from "./notification";
 export * from "./file";
+export * from "./setting";

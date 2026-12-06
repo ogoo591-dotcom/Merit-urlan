@@ -127,6 +127,20 @@
       "when": 1796534342125,
       "tag": "0017_delivery_fee",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796534763850,
+      "tag": "0018_site_setting",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796535283085,
+      "tag": "0019_drop_messenger_url",
+      "breakpoints": true
     }
   ]
 }

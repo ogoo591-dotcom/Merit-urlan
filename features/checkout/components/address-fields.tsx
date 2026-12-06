@@ -7,7 +7,9 @@ import { useState } from "react";
 import { DropdownSelect } from "@/components/common/dropdown-select";
 import { FieldError } from "@/components/common/field-error";
 import { MessengerConfirmDialog } from "@/components/common/messenger-confirm-dialog";
+import { useSiteSettings } from "@/components/providers/site-settings-provider";
 import { deliveryFeeFor } from "@/types/orders";
+import { chatUrl } from "@/types/settings";
 import {
   addressRegion,
   cleanGeoPoint,
@@ -51,13 +53,16 @@ export const initialAddressState = (value: DeliveryAddress | null): AddressState
 
 function DeliveryClosedNotice({ text }: { text: string }) {
   const [chatOpen, setChatOpen] = useState(false);
+  const hasChat = Boolean(chatUrl(useSiteSettings()));
   return (
     <div className="rounded-[12px] border border-[#eadfd5] bg-white px-4 py-3.5 text-[12px] text-[#4a3b35]">
       <p>{text}</p>
-      <button type="button" onClick={() => setChatOpen(true)} className="mt-2.5 inline-flex items-center gap-1.5 font-medium text-[#a24456] hover:underline">
-        <MessageCircle aria-hidden className="size-3.5" />
-        Чатаар холбогдох
-      </button>
+      {hasChat ? (
+        <button type="button" onClick={() => setChatOpen(true)} className="mt-2.5 inline-flex items-center gap-1.5 font-medium text-[#a24456] hover:underline">
+          <MessageCircle aria-hidden className="size-3.5" />
+          Чатаар холбогдох
+        </button>
+      ) : null}
       {chatOpen ? <MessengerConfirmDialog onClose={() => setChatOpen(false)} /> : null}
     </div>
   );
