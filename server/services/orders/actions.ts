@@ -8,8 +8,8 @@ import { hasPendingPayment } from "@/server/services/payments/queries";
 import { isValidPaymentCode, submitCheckout } from "@/server/services/payments/service";
 import { hasAccess } from "@/server/services/purchases/queries";
 import { getDeliveryFees } from "@/server/services/settings/queries";
-import { deliveryFeeFor, type CartInput, type Order } from "@/types/orders";
-import { cleanGeoPoint, COUNTRYSIDE, districts } from "@/types/users";
+import { deliveryChargeFor, isDeliveryOpen, type CartInput, type Order } from "@/types/orders";
+import { cleanGeoPoint, deliveryAreas, isAimag } from "@/types/users";
 
 const cleanCart = (cart: CartInput): CartInput =>
   (Array.isArray(cart) ? cart : [])
@@ -49,16 +49,20 @@ async function checkCourses(courseIds: string[], userId: string | null) {
 }
 
 // Бараа + сургалтыг нэг дор шалгана (төлбөрөөс өмнө).
-// deliveryFee: бараа байхгүй бол 0, дүүрэг сонгоогүй эсвэл хүргэлтгүй дүүрэг бол null (нийтэд орохгүй).
+// deliveryFee: бараа байхгүй бол 0, бүс сонгоогүй эсвэл хаалттай бол null (нийтэд орохгүй).
+// busDelivery: аймагт үнэ тавиагүй — 0₮, унааны хөлсийг хүлээн авагч төлнө.
 export async function checkCart(cart: CartInput, courses: string[] = [], district = "") {
   const { userId } = await auth();
   const [products, courseCheck, fees] = await Promise.all([validateCart(cleanCart(cart)), checkCourses(cleanCourses(courses), userId), getDeliveryFees()]);
-  const deliveryFee = products.lines.length ? deliveryFeeFor(fees, String(district)) : 0;
+  const area = String(district);
+  const open = products.lines.length > 0 && isDeliveryOpen(fees, area);
+  const deliveryFee = !products.lines.length ? 0 : open ? deliveryChargeFor(fees, area) : null;
   return {
     lines: products.lines,
     courseLines: courseCheck.lines,
     errors: [...products.errors, ...courseCheck.errors],
     deliveryFee,
+    busDelivery: open && fees[area] === null,
     total: products.total + courseCheck.total + (deliveryFee ?? 0),
   };
 }
@@ -79,23 +83,24 @@ export async function placeOrder(input: {
   if (!isValidPaymentCode(input.code)) return { ok: false, error: "Гүйлгээний утга буруу байна. Цонхыг хаагаад дахин оролдоно уу." };
 
   const customer = { name: String(input.customer?.name ?? "").trim().slice(0, 120), phone: String(input.customer?.phone ?? "").trim().slice(0, 20) };
+  const district = String(input.address?.district ?? "").trim().slice(0, 60);
   const address = {
-    district: String(input.address?.district ?? "").trim().slice(0, 60),
-    khoroo: String(input.address?.khoroo ?? "").trim().slice(0, 20),
+    district,
+    khoroo: String(input.address?.khoroo ?? "").trim().slice(0, 40),
     detail: String(input.address?.detail ?? "").trim().slice(0, 400),
-    location: cleanGeoPoint(input.address?.location),
+    // Орон нутагт унаанд тавьж өгөх тул цэг хадгалахгүй.
+    location: isAimag(district) ? null : cleanGeoPoint(input.address?.location),
   };
   const cart = cleanCart(input.cart);
   const needsDelivery = cart.length > 0;
-  if (needsDelivery && address.district === COUNTRYSIDE) return { ok: false, error: "Орон нутгийн хүргэлт удахгүй нэмэгдэнэ." };
-  if (!customer.name || !/^[0-9+\s-]{8,}$/.test(customer.phone) || (needsDelivery && (!districts.includes(address.district) || !address.detail))) {
+  if (!customer.name || !/^[0-9+\s-]{8,}$/.test(customer.phone) || (needsDelivery && (!deliveryAreas.includes(address.district) || !address.detail))) {
     return {
       ok: false,
       error: needsDelivery ? "Нэр, утас (8+ оронтой), хүргэлтийн хаягаа бүрэн бөглөнө үү." : "Нэр, утсаа (8+ оронтой) бөглөнө үү.",
     };
   }
-  if (needsDelivery && deliveryFeeFor(await getDeliveryFees(), address.district) === null) return { ok: false, error: "Энэ дүүрэгт хүргэлт одоогоор боломжгүй." };
-  if (needsDelivery && !address.location) return { ok: false, error: "Газрын зураг дээр байршлаа тэмдэглэнэ үү." };
+  if (needsDelivery && !isDeliveryOpen(await getDeliveryFees(), address.district)) return { ok: false, error: "Энэ бүсэд хүргэлт одоогоор боломжгүй." };
+  if (needsDelivery && !isAimag(address.district) && !address.location) return { ok: false, error: "Газрын зураг дээр байршлаа тэмдэглэнэ үү." };
 
   const [check, courseCheck] = await Promise.all([validateCart(cart), checkCourses(cleanCourses(input.courses), userId)]);
   const errors = [...check.errors, ...courseCheck.errors];

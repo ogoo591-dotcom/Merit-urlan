@@ -13,13 +13,13 @@ export function listDeliveryFees(db: DbExecutor = getDb()): Promise<DeliveryFeeR
   return db.select().from(mdDeliveryFee);
 }
 
-// Идэвхтэй дүүргийн төлбөр, хаалттай/байхгүй бол null.
-export async function findActiveDeliveryFee(district: string, db: DbExecutor = getDb()): Promise<number | null> {
+// Идэвхтэй дүүрэг/аймгийн мөр (fee null байж болно), хаалттай/байхгүй бол null.
+export async function findActiveDeliveryFee(district: string, db: DbExecutor = getDb()): Promise<{ fee: number | null } | null> {
   const [row] = await db
     .select({ fee: mdDeliveryFee.fee })
     .from(mdDeliveryFee)
     .where(and(eq(mdDeliveryFee.district, district), eq(mdDeliveryFee.isActive, true)));
-  return row?.fee ?? null;
+  return row ?? null;
 }
 
 export async function saveDeliveryFee(fields: DeliveryFeeFields, db: DbExecutor = getDb()): Promise<void> {

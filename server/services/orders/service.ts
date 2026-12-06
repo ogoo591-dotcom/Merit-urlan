@@ -78,8 +78,9 @@ export async function createOrder(
 ): Promise<Order> {
   const { lines, total: itemsTotal, errors } = await validateCart(input.cart, tx);
   if (errors.length || !lines.length) throw new Error(errors[0] ?? "Сагс хоосон байна.");
-  const deliveryFee = await deliveryFeeRepo.findActiveDeliveryFee(input.address.district, tx);
-  if (deliveryFee === null) throw new Error("Энэ дүүрэгт хүргэлт одоогоор боломжгүй.");
+  const delivery = await deliveryFeeRepo.findActiveDeliveryFee(input.address.district, tx);
+  if (!delivery) throw new Error("Энэ бүсэд хүргэлт одоогоор боломжгүй.");
+  const deliveryFee = delivery.fee ?? 0;
   const total = itemsTotal + deliveryFee;
 
   const now = new Date();

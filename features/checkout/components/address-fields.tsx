@@ -8,17 +8,9 @@ import { DropdownSelect } from "@/components/common/dropdown-select";
 import { FieldError } from "@/components/common/field-error";
 import { MessengerConfirmDialog } from "@/components/common/messenger-confirm-dialog";
 import { useSiteSettings } from "@/components/providers/site-settings-provider";
-import { deliveryFeeFor, type DeliveryFees } from "@/types/orders";
+import { BUS_DELIVERY_NOTE, isDeliveryOpen, type DeliveryFees } from "@/types/orders";
 import { chatUrl } from "@/types/settings";
-import {
-  addressRegion,
-  cleanGeoPoint,
-  COUNTRYSIDE,
-  districts,
-  type DeliveryAddress,
-  type DeliveryRegion,
-  type GeoPoint,
-} from "@/types/users";
+import { addressRegion, aimags, cleanGeoPoint, districts, isAimag, type DeliveryAddress, type DeliveryRegion, type GeoPoint } from "@/types/users";
 
 // Leaflet нь window шаарддаг тул зөвхөн хөтөчид, хаягийн хэсэг гарах үед ачаална.
 const LocationPicker = dynamic(() => import("./location-picker").then((mod) => mod.LocationPicker), {
@@ -43,13 +35,22 @@ export function readAddressFields(formData: FormData): DeliveryAddress {
   };
 }
 
-export type AddressState = { region: DeliveryRegion; district: string; location: GeoPoint | null };
+// district = УБ-ын дүүрэг, aimag = орон нутгийн аймаг; хоёр бүсийн сонголт тус тусдаа хадгалагдана.
+export type AddressState = { region: DeliveryRegion; district: string; aimag: string; location: GeoPoint | null };
 
-export const initialAddressState = (value: DeliveryAddress | null): AddressState => ({
-  region: addressRegion(value),
-  district: value?.district === COUNTRYSIDE ? "" : (value?.district ?? ""),
-  location: value?.location ?? null,
-});
+export const initialAddressState = (value: DeliveryAddress | null): AddressState => {
+  const region = addressRegion(value);
+  const district = value?.district ?? "";
+  return {
+    region,
+    district: region === "ub" ? district : "",
+    aimag: isAimag(district) ? district : "",
+    location: region === "ub" ? (value?.location ?? null) : null,
+  };
+};
+
+// Хүргэлтийн төлбөр тооцох бүс: сонгосон таб дахь дүүрэг эсвэл аймаг.
+export const selectedArea = (state: AddressState) => (state.region === "ub" ? state.district : state.aimag);
 
 function DeliveryClosedNotice({ text }: { text: string }) {
   const [chatOpen, setChatOpen] = useState(false);
@@ -69,7 +70,7 @@ function DeliveryClosedNotice({ text }: { text: string }) {
 }
 
 // errors: useFormValidation-ийн алдаа (профайл) эсвэл checkout-ийн location. required=false бол хаяг заавал биш.
-// Орон нутаг: хүргэлт түр хаалттай — УБ-ын талбарууд disabled fieldset-д нуугдана (илгээгдэхгүй, бичсэн утга хадгалагдана).
+// УБ / Орон нутаг тус бүр fieldset-тэй (ижил name); идэвхгүй нь disabled тул илгээгдэхгүй, бичсэн утга хадгалагдана.
 export function AddressFields({
   value,
   idPrefix,
@@ -86,9 +87,11 @@ export function AddressFields({
   deliveryFees: DeliveryFees;
 }) {
   const [state, setState] = useState(() => initialAddressState(value));
-  const { region, district, location } = state;
+  const { region, district, aimag, location } = state;
   // Заавал биш (профайл) үед сонголтоо арилгаж болно. Checkout дүүргийг submitInfo-д шалгана.
-  const districtOptions = [...(required ? [] : [{ value: "", label: "Сонгох" }]), ...districts.map((item) => ({ value: item, label: item }))];
+  const toOptions = (list: string[]) => [...(required ? [] : [{ value: "", label: "Сонгох" }]), ...list.map((item) => ({ value: item, label: item }))];
+  const ubValue = value && !isAimag(value.district) ? value : null;
+  const aimagValue = value && isAimag(value.district) ? value : null;
 
   const update = (patch: Partial<AddressState>) => {
     const next = { ...state, ...patch };
@@ -116,8 +119,6 @@ export function AddressFields({
         ))}
       </div>
 
-      {region === "countryside" ? <DeliveryClosedNotice text="Орон нутгийн хүргэлт удахгүй нэмэгдэнэ." /> : null}
-
       <fieldset disabled={region !== "ub"} hidden={region !== "ub"} className="space-y-3">
         <div className="grid grid-cols-[1.4fr_1fr] gap-3">
           <div>
@@ -126,7 +127,7 @@ export function AddressFields({
               name="district"
               value={district}
               onChange={(next) => update({ district: next })}
-              options={districtOptions}
+              options={toOptions(districts)}
               invalid={!!errors.district}
               aria-labelledby={`${idPrefix}-district-label`}
               className={inputClass}
@@ -135,7 +136,7 @@ export function AddressFields({
           </div>
           <div>
             <label htmlFor={`${idPrefix}-khoroo`} className={labelClass}>Хороо</label>
-            <input id={`${idPrefix}-khoroo`} name="khoroo" inputMode="numeric" placeholder="11" defaultValue={value?.khoroo} className={inputClass} />
+            <input id={`${idPrefix}-khoroo`} name="khoroo" inputMode="numeric" placeholder="11" defaultValue={ubValue?.khoroo} className={inputClass} />
           </div>
         </div>
         <div>
@@ -147,12 +148,12 @@ export function AddressFields({
             aria-invalid={!!errors.detail}
             rows={2}
             placeholder="Жишээ: 32-р байр, 2-р орц, 5 давхар, 18 тоот"
-            defaultValue={value?.detail}
+            defaultValue={ubValue?.detail}
             className={inputClass}
           />
           <FieldError message={errors.detail} />
         </div>
-        {district && deliveryFeeFor(deliveryFees, district) === null ? <DeliveryClosedNotice text="Энэ дүүрэгт хүргэлт удахгүй нэмэгдэнэ." /> : null}
+        {district && !isDeliveryOpen(deliveryFees, district) ? <DeliveryClosedNotice text="Энэ дүүрэгт хүргэлт удахгүй нэмэгдэнэ." /> : null}
         <div>
           <span className={labelClass}>Байршил</span>
           <input type="hidden" name="lat" value={location?.lat ?? ""} />
@@ -160,6 +161,46 @@ export function AddressFields({
           {region === "ub" ? <LocationPicker value={location} onChange={(next) => update({ location: next })} /> : null}
           <FieldError message={errors.location} />
         </div>
+      </fieldset>
+
+      <fieldset disabled={region !== "countryside"} hidden={region !== "countryside"} className="space-y-3">
+        <div className="grid grid-cols-[1.4fr_1fr] gap-3">
+          <div>
+            <span id={`${idPrefix}-aimag-label`} className={labelClass}>Аймаг</span>
+            <DropdownSelect
+              name="district"
+              value={aimag}
+              onChange={(next) => update({ aimag: next })}
+              options={toOptions(aimags)}
+              invalid={!!errors.district}
+              aria-labelledby={`${idPrefix}-aimag-label`}
+              className={inputClass}
+            />
+            <FieldError message={errors.district} />
+          </div>
+          <div>
+            <label htmlFor={`${idPrefix}-soum`} className={labelClass}>Сум, хот</label>
+            <input id={`${idPrefix}-soum`} name="khoroo" placeholder="Эрдэнэт" defaultValue={aimagValue?.khoroo} className={inputClass} />
+          </div>
+        </div>
+        <div>
+          <label htmlFor={`${idPrefix}-countryside-detail`} className={labelClass}>Хаяг</label>
+          <textarea
+            id={`${idPrefix}-countryside-detail`}
+            name="detail"
+            required={required}
+            aria-invalid={!!errors.detail}
+            rows={2}
+            placeholder="Жишээ: 5-р баг, 12-р байр, 3 тоот"
+            defaultValue={aimagValue?.detail}
+            className={inputClass}
+          />
+          <FieldError message={errors.detail} />
+        </div>
+        {aimag && !isDeliveryOpen(deliveryFees, aimag) ? <DeliveryClosedNotice text="Энэ аймагт хүргэлт удахгүй нэмэгдэнэ." /> : null}
+        {aimag && deliveryFees[aimag] === null ? (
+          <p className="rounded-[12px] bg-[#fdf6e6] px-4 py-3 text-[12px] leading-relaxed text-[#7a5200]">{BUS_DELIVERY_NOTE}</p>
+        ) : null}
       </fieldset>
     </div>
   );

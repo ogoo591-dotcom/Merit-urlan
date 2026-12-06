@@ -17,13 +17,13 @@ export const mdSiteSetting = pgTable(
   (t) => [check("md_site_setting_single_row", sql`${t.id} = 1`)],
 ).enableRLS();
 
-// Хүргэлтийн төлбөр дүүргээр (админ → Тохиргоо → Хүргэлт). Дүүргийн жагсаалт кодонд (types/users districts);
-// is_active = false эсвэл мөр байхгүй бол тухайн дүүрэгт хүргэлт хаалттай.
+// Хүргэлтийн төлбөр дүүрэг/аймгаар (админ → Тохиргоо → Хүргэлт). Жагсаалт кодонд (types/users deliveryAreas);
+// is_active = false эсвэл мөр байхгүй бол хаалттай. fee null = зөвхөн аймагт: унаанд тавьж өгнө (хөлсийг хүлээн авагч).
 export const mdDeliveryFee = pgTable(
   "md_delivery_fee",
   {
     district: text().primaryKey(),
-    fee: integer().notNull().default(0),
+    fee: integer().default(0),
     isActive: boolean().notNull().default(true),
     ...timestamps,
   },

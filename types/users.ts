@@ -10,7 +10,7 @@ export type Profile = {
   address: DeliveryAddress | null;
 };
 
-// Улаанбаатарын дүүргүүд. Орон нутгийн хүргэлт одоогоор хаалттай (хуучин хаягт district = COUNTRYSIDE байж болно).
+// Улаанбаатарын дүүргүүд.
 export const districts = [
   "Баянзүрх",
   "Баянгол",
@@ -23,10 +23,40 @@ export const districts = [
   "Багахангай",
 ];
 
+// Орон нутаг: district = «<нэр> аймаг» (Сүхбаатар дүүрэгтэй давхцахгүй), khoroo = сум/хот, байршил заавал биш.
+export const aimags = [
+  "Архангай",
+  "Баян-Өлгий",
+  "Баянхонгор",
+  "Булган",
+  "Говь-Алтай",
+  "Говьсүмбэр",
+  "Дархан-Уул",
+  "Дорноговь",
+  "Дорнод",
+  "Дундговь",
+  "Завхан",
+  "Орхон",
+  "Өвөрхангай",
+  "Өмнөговь",
+  "Сүхбаатар",
+  "Сэлэнгэ",
+  "Төв",
+  "Увс",
+  "Ховд",
+  "Хөвсгөл",
+  "Хэнтий",
+].map((name) => `${name} аймаг`);
+
+// Хүргэлтийн бүх бүс (md_delivery_fee-ийн мөрүүд, админы хүснэгтийн дараалал).
+export const deliveryAreas = [...districts, ...aimags];
+export const isAimag = (district: string) => aimags.includes(district);
+
+// Хуучин хаяг (орон нутаг хаалттай байх үеийн) — аймаггүй тул дахин сонгуулна.
 export const COUNTRYSIDE = "Орон нутаг";
 export type DeliveryRegion = "ub" | "countryside";
 export const addressRegion = (address: DeliveryAddress | null | undefined): DeliveryRegion =>
-  address?.district === COUNTRYSIDE ? "countryside" : "ub";
+  address && (address.district === COUNTRYSIDE || isAimag(address.district)) ? "countryside" : "ub";
 
 // Монголын хилийн тэгш өнцөгт — гаднах эсвэл буруу утгыг null болгоно (6 орон ≈ 10 см).
 export function cleanGeoPoint(raw: unknown): GeoPoint | null {

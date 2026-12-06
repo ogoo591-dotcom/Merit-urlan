@@ -48,5 +48,5 @@ export function phoneTel(phone: string) {
 // Чатын товч (Messenger цонх, «Чатаар холбогдох»): Facebook хуудасны Messenger, болохгүй бол хуудас өөрөө.
 export const chatUrl = (settings: SiteSettings) => messengerUrl(settings.facebookUrl) || settings.facebookUrl;
 
-// Админы хүргэлтийн тохиргооны мөр (types/users districts бүрт нэг).
-export type AdminDeliveryFee = { district: string; fee: number; isActive: boolean };
+// Админы хүргэлтийн тохиргооны мөр (types/users deliveryAreas бүрт нэг). fee null = аймагт үнэгүй, унаагаар.
+export type AdminDeliveryFee = { district: string; fee: number | null; isActive: boolean };

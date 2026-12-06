@@ -1,5 +1,5 @@
 // Захиалгын төрөл, статусууд (client, server хоёуланд).
-import type { DeliveryAddress } from "./users";
+import { isAimag, type DeliveryAddress } from "./users";
 
 export const orderStatuses = [
   { key: "received", label: "Хүлээн авсан" },
@@ -60,10 +60,17 @@ export type CartInput = Array<{ id: string; variantId?: string; quantity: number
 // Сагсны мөрийн түлхүүр: нэг барааны өөр өнгө тусдаа мөр.
 export const cartLineKey = (id: string, variantId?: string) => (variantId ? `${id}:${variantId}` : id);
 
-// Идэвхтэй дүүрэг → хүргэлтийн төлбөр (₮), админ → Тохиргоо → Хүргэлт (md_delivery_fee). Байхгүй бол хүргэлт хаалттай.
-export type DeliveryFees = Partial<Record<string, number>>;
-export const deliveryFeeFor = (fees: DeliveryFees, district: string): number | null => fees[district] ?? null;
+// Идэвхтэй дүүрэг/аймаг → хүргэлтийн төлбөр (₮), админ → Тохиргоо → Хүргэлт (md_delivery_fee). Байхгүй бол хүргэлт хаалттай.
+// null = аймагт үнэ тавиагүй: унаанд тавьж өгнө, захиалгад 0₮ (унааны хөлсийг хүлээн авагч төлнө).
+export type DeliveryFees = Partial<Record<string, number | null>>;
+export const isDeliveryOpen = (fees: DeliveryFees, district: string) => fees[district] !== undefined;
+export const deliveryChargeFor = (fees: DeliveryFees, district: string) => fees[district] ?? 0;
+export const BUS_DELIVERY_NOTE = "Унаанд тавьж илгээнэ. Унааны хөлсийг хүлээж авахдаа жолоочид төлнө.";
+
+// Аймгийн захиалгад төлбөр 0 бол унаагаар (аймагт 0₮ гэж тавихгүй — null болгоно).
+export const isBusDelivery = (order: Pick<Order, "address" | "deliveryFee">) => isAimag(order.address.district) && !order.deliveryFee;
 
 export function formatOrderAddress(address: Order["address"]) {
-  return [address.district, address.khoroo && `${address.khoroo}-р хороо`, address.detail].filter(Boolean).join(", ");
+  const khoroo = address.khoroo && (isAimag(address.district) ? address.khoroo : `${address.khoroo}-р хороо`);
+  return [address.district, khoroo, address.detail].filter(Boolean).join(", ");
 }

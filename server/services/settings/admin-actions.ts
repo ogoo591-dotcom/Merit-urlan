@@ -7,7 +7,7 @@ import { text } from "@/server/shared/form";
 import { bankAccountTag, deliveryFeesTag, siteSettingsTag } from "@/server/services/settings/queries";
 import { activateBankAccount, deleteBankAccount, saveBankAccount, saveDeliveryFees, saveSiteSettings } from "@/server/services/settings/service";
 import type { FormState } from "@/types/forms";
-import { districts } from "@/types/users";
+import { deliveryAreas } from "@/types/users";
 
 // ---- Төлбөрийн данс ----
 
@@ -58,15 +58,14 @@ export async function saveSiteSettingsAction(_state: FormState, formData: FormDa
 
 // ---- Хүргэлт ----
 
-// Мөр бүр: fee-<i>, active-<i> (i = districts-ийн индекс).
+// Мөр бүр: fee-<i>, active-<i> (i = deliveryAreas-ийн индекс). Хоосон төлбөр = null (service дүүрэгт 0 болгоно).
 export async function saveDeliveryFeesAction(_state: FormState, formData: FormData): Promise<FormState> {
   const result = await runAdminForm(async () => {
     await saveDeliveryFees(
-      districts.map((district, index) => ({
-        district,
-        fee: Number(String(formData.get(`fee-${index}`) ?? "0").replace(/[\s,]/g, "") || 0),
-        isActive: formData.get(`active-${index}`) === "on",
-      })),
+      deliveryAreas.map((district, index) => {
+        const fee = String(formData.get(`fee-${index}`) ?? "").replace(/[\s,]/g, "");
+        return { district, fee: fee ? Number(fee) : null, isActive: formData.get(`active-${index}`) === "on" };
+      }),
     );
     revalidateTag(deliveryFeesTag);
   });

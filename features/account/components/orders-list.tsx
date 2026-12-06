@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { formatDateTime, formatPrice, formatReadyDate } from "@/lib/format";
-import { cartLineKey, formatOrderAddress, orderStatuses, type Order } from "@/types/orders";
+import { cartLineKey, formatOrderAddress, isBusDelivery, orderStatuses, type Order } from "@/types/orders";
 
 // Хүлээн авсан → Хийгдэж байна → Бэлэн → Хүргэлтэнд гарсан → Хүргэгдсэн
 function StatusSteps({ order }: { order: Order }) {
@@ -112,10 +112,10 @@ export function OrdersList({ orders, newOrderId }: { orders: Order[]; newOrderId
                   </p>
                 </li>
               ))}
-              {order.deliveryFee ? (
+              {order.deliveryFee || isBusDelivery(order) ? (
                 <li className="flex items-center justify-between py-3 text-[12px] text-[#7a6b63]">
                   <span>Хүргэлт</span>
-                  <span>{formatPrice(order.deliveryFee)}</span>
+                  <span>{order.deliveryFee ? formatPrice(order.deliveryFee) : "Унаагаар · хөлсийг хүлээж авахдаа төлнө"}</span>
                 </li>
               ) : null}
             </ul>
