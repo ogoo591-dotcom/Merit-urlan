@@ -1,8 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { ADDRESS, MESSENGER_URL, PHONE } from "@/lib/site-config";
-import { getBankAccount } from "@/server/services/settings/queries";
+import { getBankAccount, getSiteSettings } from "@/server/services/settings/queries";
+import { messengerUrl, phoneTel } from "@/types/settings";
 
 const quickLinks = [
   { href: "/", label: "Нүүр" },
@@ -11,12 +11,6 @@ const quickLinks = [
   { href: "/#gallery", label: "Зургийн цомог" },
   { href: "/handmade", label: "Дэлгүүр" },
   { href: "/#faq", label: "Түгээмэл асуулт" },
-] as const;
-
-const socialLinks = [
-  { href: "https://www.facebook.com/meriturlan", label: "Facebook", icon: ArrowUpRightIcon },
-  { href: "https://www.instagram.com/merit_urlan/", label: "Instagram", icon: ArrowUpRightIcon },
-  { href: MESSENGER_URL, label: "Messenger", icon: MessengerIcon },
 ] as const;
 
 const titleClass = "text-[12px] font-semibold text-white";
@@ -95,7 +89,13 @@ function ContactItem({ icon, label, children }: { icon: React.ReactNode; label: 
 
 // Хуудас бүрийн доор байдаг тул цэсний "Холбоо барих" (#contact) аль ч хуудаснаас энд хүрнэ.
 export async function SiteFooter() {
-  const bank = await getBankAccount();
+  const [bank, site] = await Promise.all([getBankAccount(), getSiteSettings()]);
+  // Админ → Тохиргоо → Холбоо барих. Хоосон линк гарахгүй.
+  const socialLinks = [
+    { href: site.facebookUrl, label: "Facebook", icon: ArrowUpRightIcon },
+    { href: site.instagramUrl, label: "Instagram", icon: ArrowUpRightIcon },
+    { href: messengerUrl(site.facebookUrl), label: "Messenger", icon: MessengerIcon },
+  ].filter((item) => item.href);
   return (
     <footer id="contact" className="bg-[#3d302c] text-[#b8aaa2]">
       <div className="mx-auto w-full max-w-[1600px] px-6 pb-8 pt-16 lg:px-[144px] lg:pt-20">
@@ -125,14 +125,18 @@ export async function SiteFooter() {
           <div>
             <p className={titleClass}>Холбоо барих</p>
             <ul className="mt-6 space-y-5">
-              <ContactItem icon={<PhoneIcon />} label="Утас">
-                <a href={`tel:${PHONE.tel}`} className="transition hover:text-white">
-                  {PHONE.display}
-                </a>
-              </ContactItem>
-              <ContactItem icon={<PinIcon />} label="Хаяг">
-                {ADDRESS}
-              </ContactItem>
+              {site.phone ? (
+                <ContactItem icon={<PhoneIcon />} label="Утас">
+                  <a href={`tel:${phoneTel(site.phone)}`} className="transition hover:text-white">
+                    {site.phone}
+                  </a>
+                </ContactItem>
+              ) : null}
+              {site.address ? (
+                <ContactItem icon={<PinIcon />} label="Хаяг">
+                  {site.address}
+                </ContactItem>
+              ) : null}
               {bank ? (
                 <ContactItem icon={<BankIcon />} label="Данс">
                   {bank.bankName} · {bank.accountNumber}

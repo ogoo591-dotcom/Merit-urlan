@@ -4,13 +4,18 @@ import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 
 import { saveDeliveryDetails, saveProfile } from "@/server/services/users/service";
-import { districts, phonePattern, type DeliveryAddress } from "@/types/users";
+import { cleanGeoPoint, districts, phonePattern, type DeliveryAddress } from "@/types/users";
 
 export type ProfileState = { ok?: boolean; error?: string };
 
 function cleanAddress(raw: Partial<Record<keyof DeliveryAddress, unknown>> | undefined): DeliveryAddress {
   const value = (input: unknown, max: number) => String(input ?? "").trim().slice(0, max);
-  return { district: value(raw?.district, 60), khoroo: value(raw?.khoroo, 20), detail: value(raw?.detail, 400) };
+  return {
+    district: value(raw?.district, 60),
+    khoroo: value(raw?.khoroo, 20),
+    detail: value(raw?.detail, 400),
+    location: cleanGeoPoint(raw?.location),
+  };
 }
 
 const isCompleteAddress = (address: DeliveryAddress) => districts.includes(address.district) && Boolean(address.detail);
@@ -25,7 +30,12 @@ export async function updateProfile(_state: ProfileState, formData: FormData): P
   if (input.phone && !phonePattern.test(input.phone)) return { error: "Утасны дугаараа зөв оруулна уу (8+ оронтой)." };
 
   // Хаяг заавал биш, гэхдээ бөглөвөл дүүрэг, дэлгэрэнгүй хоёулаа хэрэгтэй.
-  const address = cleanAddress({ district: formData.get("district"), khoroo: formData.get("khoroo"), detail: formData.get("detail") });
+  const address = cleanAddress({
+    district: formData.get("district"),
+    khoroo: formData.get("khoroo"),
+    detail: formData.get("detail"),
+    location: { lat: formData.get("lat"), lng: formData.get("lng") },
+  });
   const hasAddress = Boolean(address.district || address.khoroo || address.detail);
   if (hasAddress && !isCompleteAddress(address)) return { error: "Хүргэлтийн хаягийн дүүрэг, дэлгэрэнгүйг бөглөнө үү." };
 

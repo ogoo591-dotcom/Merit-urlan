@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { AppProviders } from "@/components/providers/app-providers";
-import { getBankAccount } from "@/server/services/settings/queries";
+import { getBankAccount, getSiteSettings } from "@/server/services/settings/queries";
 import "./globals.css";
 
 // Үндсэн текстийн фонт (globals.css → --font-sans). Build үед татагдаж өөрийн серверээс өгөгдөнө.
@@ -18,12 +18,12 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const bankAccount = await getBankAccount();
+  const [bankAccount, siteSettings] = await Promise.all([getBankAccount(), getSiteSettings()]);
   return (
     <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-in">
       <html lang="mn" className={`${montserrat.variable} h-full scroll-smooth antialiased`}>
       <body className="flex min-h-full flex-col">
-        <AppProviders bankAccount={bankAccount}>{children}</AppProviders>
+        <AppProviders bankAccount={bankAccount} siteSettings={siteSettings}>{children}</AppProviders>
       </body>
       </html>
     </ClerkProvider>

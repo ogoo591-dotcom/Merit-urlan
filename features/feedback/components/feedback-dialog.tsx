@@ -6,7 +6,8 @@ import { useActionState, useEffect, useRef, useState, type ReactNode } from "rea
 import { sendFeedback, type FeedbackState } from "@/server/services/feedback/actions";
 import { SubmitButton } from "@/components/common/submit-button";
 import { useBankAccount } from "@/components/providers/bank-account-provider";
-import { ADDRESS, MESSENGER_URL, PHONE } from "@/lib/site-config";
+import { useSiteSettings } from "@/components/providers/site-settings-provider";
+import { chatUrl, phoneTel } from "@/types/settings";
 
 const labelClass = "block text-[12px] font-semibold text-[#2f2420]";
 const inputClass =
@@ -130,6 +131,8 @@ function FeedbackForm({ onClose }: { onClose: () => void }) {
 
 export function FeedbackDialog() {
   const bank = useBankAccount();
+  const site = useSiteSettings();
+  const messengerUrl = chatUrl(site);
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -203,19 +206,25 @@ export function FeedbackDialog() {
               <p className="mt-4 text-[12px] leading-[1.9] text-[#cfc3bc]">Санал, хүсэлт, асуултаа бичээрэй. Эсвэл доорх сувгаар холбогдоорой.</p>
 
               <ul className="mt-6 border-b border-white/10">
-                <ContactRow icon={<Phone aria-hidden className="h-[18px] w-[18px]" />} label="Утас">
-                  <a href={`tel:${PHONE.tel}`} className="transition hover:text-[#ecd3dd]">
-                    {PHONE.display}
-                  </a>
-                </ContactRow>
-                <ContactRow icon={<ArrowUpRight aria-hidden className="h-[18px] w-[18px]" />} label="Facebook">
-                  <a href="https://www.facebook.com/meriturlan" target="_blank" rel="noreferrer" className="transition hover:text-[#ecd3dd]">
-                    Facebook хуудсыг нээх
-                  </a>
-                </ContactRow>
-                <ContactRow icon={<MapPin aria-hidden className="h-[18px] w-[18px]" />} label="Хаяг">
-                  {ADDRESS}
-                </ContactRow>
+                {site.phone ? (
+                  <ContactRow icon={<Phone aria-hidden className="h-[18px] w-[18px]" />} label="Утас">
+                    <a href={`tel:${phoneTel(site.phone)}`} className="transition hover:text-[#ecd3dd]">
+                      {site.phone}
+                    </a>
+                  </ContactRow>
+                ) : null}
+                {site.facebookUrl ? (
+                  <ContactRow icon={<ArrowUpRight aria-hidden className="h-[18px] w-[18px]" />} label="Facebook">
+                    <a href={site.facebookUrl} target="_blank" rel="noreferrer" className="transition hover:text-[#ecd3dd]">
+                      Facebook хуудсыг нээх
+                    </a>
+                  </ContactRow>
+                ) : null}
+                {site.address ? (
+                  <ContactRow icon={<MapPin aria-hidden className="h-[18px] w-[18px]" />} label="Хаяг">
+                    {site.address}
+                  </ContactRow>
+                ) : null}
                 {bank ? (
                   <ContactRow icon={<Landmark aria-hidden className="h-[18px] w-[18px]" />} label="Данс">
                     {bank.bankName} · {bank.accountNumber} · IBAN: {bank.iban}
@@ -228,16 +237,18 @@ export function FeedbackDialog() {
                 </ContactRow>
               </ul>
 
-              <a
-                href={MESSENGER_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-6 flex items-center justify-center gap-2.5 rounded-xl bg-[#75574f] px-6 py-3.5 text-[12px] font-semibold text-white transition hover:bg-[#866459]"
-              >
-                <MessageCircle aria-hidden className="h-4 w-4" />
-                Messenger-ээр холбогдох
-                <ArrowUpRight aria-hidden className="h-4 w-4" />
-              </a>
+              {messengerUrl ? (
+                <a
+                  href={messengerUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-6 flex items-center justify-center gap-2.5 rounded-xl bg-[#75574f] px-6 py-3.5 text-[12px] font-semibold text-white transition hover:bg-[#866459]"
+                >
+                  <MessageCircle aria-hidden className="h-4 w-4" />
+                  Messenger-ээр холбогдох
+                  <ArrowUpRight aria-hidden className="h-4 w-4" />
+                </a>
+              ) : null}
             </div>
 
             <div className="p-8 md:p-10">

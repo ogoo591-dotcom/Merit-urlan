@@ -25,8 +25,14 @@ async function toOrders(rows: orderRepo.OrderRow[]): Promise<Order[]> {
       id: row.id,
       userId: row.userId,
       customer: { name: row.customerName, phone: row.customerPhone },
-      address: { district: row.addressDistrict, khoroo: row.addressKhoroo, detail: row.addressDetail },
+      address: {
+        district: row.addressDistrict,
+        khoroo: row.addressKhoroo,
+        detail: row.addressDetail,
+        location: row.addressLat !== null && row.addressLng !== null ? { lat: row.addressLat, lng: row.addressLng } : null,
+      },
       note: row.note,
+      deliveryFee: row.deliveryFee,
       items: items
         .filter((item) => item.orderId === row.id)
         .map((item) => ({

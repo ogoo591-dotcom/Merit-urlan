@@ -2,7 +2,9 @@ import "server-only";
 
 import * as bankAccountRepo from "@/server/repository/finance/bank-account";
 import * as paymentRepo from "@/server/repository/finance/payment";
+import * as siteSettingRepo from "@/server/repository/setting/site-setting";
 import { transaction } from "@/server/repository/transaction";
+import { socialHandle, socialLinks } from "@/types/settings";
 
 type BankAccountInput = { id?: string; bankName: string; accountNumber: string; iban: string; holderName: string };
 
@@ -43,4 +45,19 @@ export async function deleteBankAccount(id: string) {
   const counts = await paymentRepo.countPaymentsPerBankAccount();
   if (counts.some((item) => item.bankAccountId === id)) throw new Error("Төлбөрт ашиглагдсан тул устгах боломжгүй.");
   await bankAccountRepo.deleteBankAccount(id);
+}
+
+// Сошиал талбарт хуудасны нэр (эсвэл бүтэн линк) ирнэ — зөвхөн өөрийн домэйны URL болгож хадгална.
+export async function saveSiteSettings(input: { phone: string; address: string; facebook: string; instagram: string }) {
+  const phone = input.phone.trim();
+  if (phone && !/^[0-9+\s-]{8,20}$/.test(phone)) throw new Error("Утасны дугаараа зөв оруулна уу (8+ оронтой).");
+  const [facebook, instagram] = [socialHandle(input.facebook), socialHandle(input.instagram)];
+  if (facebook && !socialLinks.facebook.pattern.test(facebook)) throw new Error("Facebook хуудасны нэр буруу байна.");
+  if (instagram && !socialLinks.instagram.pattern.test(instagram)) throw new Error("Instagram хаягийн нэр буруу байна.");
+  await siteSettingRepo.saveSiteSetting({
+    phone,
+    address: input.address.trim(),
+    facebookUrl: facebook ? socialLinks.facebook.url(facebook) : "",
+    instagramUrl: instagram ? socialLinks.instagram.url(instagram) : "",
+  });
 }

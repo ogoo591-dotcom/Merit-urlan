@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, doublePrecision, index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 import { timestamps, visibility } from "../columns";
 
@@ -44,11 +44,15 @@ export const mdAddress = pgTable(
     district: text().notNull(),
     khoroo: text().notNull().default(""),
     detail: text().notNull(),
+    // Газрын зураг дээр тавьсан цэг (заавал биш) — хоёулаа эсвэл аль нь ч биш.
+    lat: doublePrecision(),
+    lng: doublePrecision(),
     isDefault: boolean().notNull().default(false),
     ...timestamps,
   },
   (t) => [
     index().on(t.personId),
     uniqueIndex("md_address_person_default_uq").on(t.personId).where(sql`${t.isDefault}`),
+    check("md_address_location_check", sql`(${t.lat} is null) = (${t.lng} is null)`),
   ],
 ).enableRLS();
