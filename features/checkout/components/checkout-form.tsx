@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
 
-import { AddressFields, initialAddressState, readAddressFields, type AddressState } from "@/features/checkout/components/address-fields";
+import { AddressFields, initialAddressState, readAddressFields, selectedArea, type AddressState } from "@/features/checkout/components/address-fields";
 import { CartLineRow, SelectAllRow } from "@/features/cart/components/cart-lines";
 import { useCart } from "@/features/cart/components/cart-provider";
 import { checkCart, placeOrder } from "@/server/services/orders/actions";
@@ -14,9 +14,9 @@ import { saveCheckoutDetails } from "@/server/services/users/actions";
 import { BankTransferDialog } from "@/features/checkout/components/bank-transfer-dialog";
 import { useData } from "@/hooks/use-data";
 import { formatPrice } from "@/lib/format";
-import { cartLineKey, deliveryFeeFor, formatOrderAddress, type DeliveryFees, type Order } from "@/types/orders";
+import { BUS_DELIVERY_NOTE, cartLineKey, formatOrderAddress, isDeliveryOpen, type DeliveryFees, type Order } from "@/types/orders";
 import { newPaymentCode, type PaymentInvoice } from "@/types/payments";
-import type { DeliveryAddress } from "@/types/users";
+import { isAimag, type DeliveryAddress } from "@/types/users";
 
 type Props = {
   defaults: { name: string; phone: string; address: DeliveryAddress | null };
@@ -50,9 +50,9 @@ export function CheckoutForm({ defaults, deliveryFees }: Props) {
   const productLines = selectedItems.filter((item) => item.kind !== "course");
   const courseIds = selectedItems.filter((item) => item.kind === "course").map((item) => item.slug.replace(/^course:/, ""));
   const needsDelivery = productLines.length > 0;
-  // Орон нутаг болон админ хаасан дүүрэгт хүргэлт хаалттай (сервер ч хорино).
-  const deliveryClosed = needsDelivery && (address.region === "countryside" || (!!address.district && deliveryFeeFor(deliveryFees, address.district) === null));
-  const district = address.region === "ub" ? address.district : "";
+  // Админ хаасан дүүрэг/аймагт хүргэлт хаалттай (сервер ч хорино).
+  const district = selectedArea(address);
+  const deliveryClosed = needsDelivery && !!district && !isDeliveryOpen(deliveryFees, district);
   const cart = productLines.map((item) => ({ id: item.productId ?? item.slug, ...(item.variantId ? { variantId: item.variantId } : {}), quantity: item.quantity }));
   const cartKey = JSON.stringify([cart, courseIds, district]);
 
@@ -81,7 +81,7 @@ export function CheckoutForm({ defaults, deliveryFees }: Props) {
       setFormError(needsDelivery ? "Нэр, утас (8+ оронтой), хүргэлтийн хаягаа бүрэн бөглөнө үү." : "Нэр, утсаа (8+ оронтой) бөглөнө үү.");
       return;
     }
-    if (needsDelivery && !deliveryAddress.location) {
+    if (needsDelivery && !isAimag(deliveryAddress.district) && !deliveryAddress.location) {
       setLocationError("Газрын зураг дээр байршлаа тэмдэглэнэ үү.");
       return;
     }
@@ -192,7 +192,17 @@ export function CheckoutForm({ defaults, deliveryFees }: Props) {
             {needsDelivery ? (
               <div className="flex items-center justify-between border-b border-[#f1ebe5] py-4 text-[12px] text-[#7a6b63]">
                 <span>Хүргэлт</span>
-                <span>{check?.deliveryFee != null ? formatPrice(check.deliveryFee) : deliveryClosed ? "—" : "Дүүргээ сонгоно уу"}</span>
+                <span>
+                  {check?.busDelivery
+                    ? "Унааны хөлс хүлээн авахдаа"
+                    : check?.deliveryFee != null
+                      ? formatPrice(check.deliveryFee)
+                      : deliveryClosed
+                        ? "—"
+                        : address.region === "ub"
+                          ? "Дүүргээ сонгоно уу"
+                          : "Аймгаа сонгоно уу"}
+                </span>
               </div>
             ) : null}
             <div className="flex items-center justify-between py-4">
@@ -204,7 +214,7 @@ export function CheckoutForm({ defaults, deliveryFees }: Props) {
           <ul className="grid gap-3 text-[11px] text-[#7a6b63] sm:grid-cols-3">
             {[
               { icon: ShieldCheck, text: "Дансаар шилжүүлж, админ баталгаажуулна" },
-              { icon: Truck, text: "Улаанбаатар хотод хүргэнэ" },
+              { icon: Truck, text: "Улаанбаатар, орон нутагт хүргэнэ" },
               { icon: GraduationCap, text: "Сургалт төлбөрийн дараа шууд нээгдэнэ" },
             ].map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-2.5 rounded-2xl bg-white/70 px-4 py-3 ring-1 ring-[#eadfd5]">
@@ -323,6 +333,10 @@ export function CheckoutForm({ defaults, deliveryFees }: Props) {
               <button type="button" onClick={() => setStep("info")} className="text-[12px] font-medium text-[#a24456] underline underline-offset-4">
                 Мэдээлэл засах
               </button>
+
+              {needsDelivery && check?.busDelivery ? (
+                <p className="rounded-xl bg-[#fdf6e6] px-4 py-3 text-[11px] leading-relaxed text-[#7a5200]">{BUS_DELIVERY_NOTE}</p>
+              ) : null}
 
               {madeToOrderDays ? (
                 <p className="rounded-xl bg-[#fdf6e6] px-4 py-3 text-[11px] leading-relaxed text-[#7a5200]">

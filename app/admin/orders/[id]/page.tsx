@@ -8,7 +8,7 @@ import { PageHeader, StatusPill, cardClass } from "@/features/admin/components/u
 import { requireAdmin } from "@/server/auth";
 import { getOrder } from "@/server/services/orders/queries";
 import { formatDateTime, formatPrice } from "@/lib/format";
-import { cartLineKey, formatOrderAddress, orderStatusLabel, orderStatusTone } from "@/types/orders";
+import { cartLineKey, formatOrderAddress, isBusDelivery, orderStatusLabel, orderStatusTone } from "@/types/orders";
 import { googleMapsUrl } from "@/types/users";
 
 const dateInputValue = (iso?: string) =>
@@ -50,10 +50,10 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                 </li>
               ))}
             </ul>
-            {order.deliveryFee ? (
+            {order.deliveryFee || isBusDelivery(order) ? (
               <div className="mt-3 flex justify-between border-t border-border pt-4 text-[12px]">
                 <span className="text-muted-foreground">Хүргэлт</span>
-                <span>{formatPrice(order.deliveryFee)}</span>
+                <span>{order.deliveryFee ? formatPrice(order.deliveryFee) : "Унаагаар · хөлсийг хүлээн авагч төлнө"}</span>
               </div>
             ) : null}
             <div className="mt-3 flex justify-between border-t border-border pt-4 text-[13px]">

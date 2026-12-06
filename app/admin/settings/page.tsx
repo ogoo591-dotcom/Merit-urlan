@@ -12,7 +12,7 @@ import { getAdminBankAccounts, getAdminDeliveryFees, getSiteSettings } from "@/s
 
 const tabs = [
   { value: "contact", label: "Холбоо барих", href: "/admin/settings", description: "Сайтад харагдах утас, хаяг, сошиал линк" },
-  { value: "delivery", label: "Хүргэлт", href: "/admin/settings?tab=delivery", description: "Улаанбаатарын дүүрэг бүрийн хүргэлтийн төлбөр" },
+  { value: "delivery", label: "Хүргэлт", href: "/admin/settings?tab=delivery", description: "Дүүрэг, аймаг бүрийн хүргэлтийн төлбөр" },
   { value: "bank", label: "Данс", href: "/admin/settings?tab=bank", description: "Сайтад харагдах төлбөрийн данс" },
 ] as const;
 type Tab = (typeof tabs)[number]["value"];
