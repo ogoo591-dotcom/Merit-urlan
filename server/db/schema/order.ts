@@ -21,7 +21,6 @@ export const mdOrder = pgTable(
     addressDetail: text().notNull(),
     addressLat: doublePrecision(),
     addressLng: doublePrecision(),
-    note: text().notNull().default(""),
     deliveryFee: integer().notNull().default(0),
     total: integer().notNull(),
     status: text().$type<OrderStatus>().notNull().default("received"),

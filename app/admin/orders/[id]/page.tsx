@@ -1,4 +1,4 @@
-import { CalendarClock, MapPin, Phone, StickyNote } from "lucide-react";
+import { CalendarClock, MapPin, Phone } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -109,15 +109,6 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                   ) : null}
                 </div>
               </div>
-              {order.note ? (
-                <div className="flex gap-3">
-                  <StickyNote aria-hidden className="size-4 shrink-0 text-primary" />
-                  <div>
-                    <dt className="sr-only">Тэмдэглэл</dt>
-                    <dd className="whitespace-pre-line">{order.note}</dd>
-                  </div>
-                </div>
-              ) : null}
             </dl>
           </section>
         </div>

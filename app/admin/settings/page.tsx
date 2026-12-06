@@ -3,31 +3,31 @@ import Link from "next/link";
 
 import { BankAccountDialog } from "@/features/admin/components/bank-account-dialog";
 import { BankAccountList } from "@/features/admin/components/bank-account-list";
+import { DeliveryFeeForm } from "@/features/admin/components/delivery-fee-form";
 import { SiteSettingsForm } from "@/features/admin/components/site-settings-form";
 import { PageHeader } from "@/features/admin/components/ui";
 import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth";
-import { getAdminBankAccounts, getSiteSettings } from "@/server/services/settings/queries";
+import { getAdminBankAccounts, getAdminDeliveryFees, getSiteSettings } from "@/server/services/settings/queries";
 
 const tabs = [
-  { value: "contact", label: "Холбоо барих", href: "/admin/settings" },
-  { value: "bank", label: "Данс", href: "/admin/settings?tab=bank" },
+  { value: "contact", label: "Холбоо барих", href: "/admin/settings", description: "Сайтад харагдах утас, хаяг, сошиал линк" },
+  { value: "delivery", label: "Хүргэлт", href: "/admin/settings?tab=delivery", description: "Улаанбаатарын дүүрэг бүрийн хүргэлтийн төлбөр" },
+  { value: "bank", label: "Данс", href: "/admin/settings?tab=bank", description: "Сайтад харагдах төлбөрийн данс" },
 ] as const;
+type Tab = (typeof tabs)[number]["value"];
 
-// Сайтын тохиргоо: холбоо барих (md_site_setting) ба төлбөр хүлээн авах данс (fin_bank_account).
+// Сайтын тохиргоо: холбоо барих (md_site_setting), хүргэлтийн төлбөр (md_delivery_fee), төлбөр хүлээн авах данс (fin_bank_account).
 export default async function AdminSettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   await requireAdmin();
-  const tab = (await searchParams).tab === "bank" ? "bank" : "contact";
-  const [accounts, settings] = await Promise.all([
-    tab === "bank" ? getAdminBankAccounts() : Promise.resolve([]),
-    tab === "contact" ? getSiteSettings() : null,
-  ]);
+  const requested = (await searchParams).tab;
+  const tab: Tab = tabs.find((item) => item.value === requested)?.value ?? "contact";
 
   return (
     <div>
       <PageHeader
         title="Тохиргоо"
-        description={tab === "bank" ? "Сайтад харагдах төлбөрийн данс" : "Сайтад харагдах утас, хаяг, сошиал линк"}
+        description={tabs.find((item) => item.value === tab)?.description}
         action={
           tab === "bank" ? (
             <BankAccountDialog
@@ -59,7 +59,9 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         ))}
       </nav>
 
-      {settings ? <SiteSettingsForm settings={settings} /> : <BankAccountList accounts={accounts} />}
+      {tab === "contact" ? <SiteSettingsForm settings={await getSiteSettings()} /> : null}
+      {tab === "delivery" ? <DeliveryFeeForm fees={await getAdminDeliveryFees()} /> : null}
+      {tab === "bank" ? <BankAccountList accounts={await getAdminBankAccounts()} /> : null}
     </div>
   );
 }

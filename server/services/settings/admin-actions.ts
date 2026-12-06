@@ -4,9 +4,10 @@ import { revalidateTag } from "next/cache";
 
 import { runAdminAction, runAdminForm } from "@/server/shared/admin-action";
 import { text } from "@/server/shared/form";
-import { bankAccountTag, siteSettingsTag } from "@/server/services/settings/queries";
-import { activateBankAccount, deleteBankAccount, saveBankAccount, saveSiteSettings } from "@/server/services/settings/service";
+import { bankAccountTag, deliveryFeesTag, siteSettingsTag } from "@/server/services/settings/queries";
+import { activateBankAccount, deleteBankAccount, saveBankAccount, saveDeliveryFees, saveSiteSettings } from "@/server/services/settings/service";
 import type { FormState } from "@/types/forms";
+import { districts } from "@/types/users";
 
 // ---- Төлбөрийн данс ----
 
@@ -51,6 +52,23 @@ export async function saveSiteSettingsAction(_state: FormState, formData: FormDa
       instagram: text(formData, "instagram", 300),
     });
     revalidateTag(siteSettingsTag);
+  });
+  return result ?? { ok: true };
+}
+
+// ---- Хүргэлт ----
+
+// Мөр бүр: fee-<i>, active-<i> (i = districts-ийн индекс).
+export async function saveDeliveryFeesAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const result = await runAdminForm(async () => {
+    await saveDeliveryFees(
+      districts.map((district, index) => ({
+        district,
+        fee: Number(String(formData.get(`fee-${index}`) ?? "0").replace(/[\s,]/g, "") || 0),
+        isActive: formData.get(`active-${index}`) === "on",
+      })),
+    );
+    revalidateTag(deliveryFeesTag);
   });
   return result ?? { ok: true };
 }

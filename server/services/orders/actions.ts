@@ -7,6 +7,7 @@ import { validateCart } from "@/server/services/orders/service";
 import { hasPendingPayment } from "@/server/services/payments/queries";
 import { isValidPaymentCode, submitCheckout } from "@/server/services/payments/service";
 import { hasAccess } from "@/server/services/purchases/queries";
+import { getDeliveryFees } from "@/server/services/settings/queries";
 import { deliveryFeeFor, type CartInput, type Order } from "@/types/orders";
 import { cleanGeoPoint, COUNTRYSIDE, districts } from "@/types/users";
 
@@ -51,8 +52,8 @@ async function checkCourses(courseIds: string[], userId: string | null) {
 // deliveryFee: бараа байхгүй бол 0, дүүрэг сонгоогүй эсвэл хүргэлтгүй дүүрэг бол null (нийтэд орохгүй).
 export async function checkCart(cart: CartInput, courses: string[] = [], district = "") {
   const { userId } = await auth();
-  const [products, courseCheck] = await Promise.all([validateCart(cleanCart(cart)), checkCourses(cleanCourses(courses), userId)]);
-  const deliveryFee = products.lines.length ? deliveryFeeFor(String(district)) : 0;
+  const [products, courseCheck, fees] = await Promise.all([validateCart(cleanCart(cart)), checkCourses(cleanCourses(courses), userId), getDeliveryFees()]);
+  const deliveryFee = products.lines.length ? deliveryFeeFor(fees, String(district)) : 0;
   return {
     lines: products.lines,
     courseLines: courseCheck.lines,
@@ -70,7 +71,6 @@ export async function placeOrder(input: {
   code: string;
   customer: Order["customer"];
   address: Order["address"];
-  note: string;
   cart: CartInput;
   courses?: string[];
 }): Promise<PlaceOrderResult> {
@@ -94,7 +94,7 @@ export async function placeOrder(input: {
       error: needsDelivery ? "Нэр, утас (8+ оронтой), хүргэлтийн хаягаа бүрэн бөглөнө үү." : "Нэр, утсаа (8+ оронтой) бөглөнө үү.",
     };
   }
-  if (needsDelivery && deliveryFeeFor(address.district) === null) return { ok: false, error: "Энэ дүүрэгт хүргэлт одоогоор боломжгүй." };
+  if (needsDelivery && deliveryFeeFor(await getDeliveryFees(), address.district) === null) return { ok: false, error: "Энэ дүүрэгт хүргэлт одоогоор боломжгүй." };
   if (needsDelivery && !address.location) return { ok: false, error: "Газрын зураг дээр байршлаа тэмдэглэнэ үү." };
 
   const [check, courseCheck] = await Promise.all([validateCart(cart), checkCourses(cleanCourses(input.courses), userId)]);
@@ -107,7 +107,6 @@ export async function placeOrder(input: {
       userId,
       customer,
       address,
-      note: String(input.note ?? "").trim().slice(0, 1000),
       cart: check.lines.length ? cart : [],
       courses: courseCheck.lines,
     });

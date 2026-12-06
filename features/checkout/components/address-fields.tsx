@@ -8,7 +8,7 @@ import { DropdownSelect } from "@/components/common/dropdown-select";
 import { FieldError } from "@/components/common/field-error";
 import { MessengerConfirmDialog } from "@/components/common/messenger-confirm-dialog";
 import { useSiteSettings } from "@/components/providers/site-settings-provider";
-import { deliveryFeeFor } from "@/types/orders";
+import { deliveryFeeFor, type DeliveryFees } from "@/types/orders";
 import { chatUrl } from "@/types/settings";
 import {
   addressRegion,
@@ -76,12 +76,14 @@ export function AddressFields({
   required = true,
   errors = {},
   onChange,
+  deliveryFees,
 }: {
   value: DeliveryAddress | null;
   idPrefix: string;
   required?: boolean;
   errors?: Record<string, string>;
   onChange?: (state: AddressState) => void;
+  deliveryFees: DeliveryFees;
 }) {
   const [state, setState] = useState(() => initialAddressState(value));
   const { region, district, location } = state;
@@ -150,7 +152,7 @@ export function AddressFields({
           />
           <FieldError message={errors.detail} />
         </div>
-        {district && deliveryFeeFor(district) === null ? <DeliveryClosedNotice text="Энэ дүүрэгт хүргэлт удахгүй нэмэгдэнэ." /> : null}
+        {district && deliveryFeeFor(deliveryFees, district) === null ? <DeliveryClosedNotice text="Энэ дүүрэгт хүргэлт удахгүй нэмэгдэнэ." /> : null}
         <div>
           <span className={labelClass}>Байршил</span>
           <input type="hidden" name="lat" value={location?.lat ?? ""} />

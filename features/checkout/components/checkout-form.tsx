@@ -14,12 +14,13 @@ import { saveCheckoutDetails } from "@/server/services/users/actions";
 import { BankTransferDialog } from "@/features/checkout/components/bank-transfer-dialog";
 import { useData } from "@/hooks/use-data";
 import { formatPrice } from "@/lib/format";
-import { cartLineKey, deliveryFeeFor, formatOrderAddress, type Order } from "@/types/orders";
+import { cartLineKey, deliveryFeeFor, formatOrderAddress, type DeliveryFees, type Order } from "@/types/orders";
 import { newPaymentCode, type PaymentInvoice } from "@/types/payments";
 import type { DeliveryAddress } from "@/types/users";
 
 type Props = {
   defaults: { name: string; phone: string; address: DeliveryAddress | null };
+  deliveryFees: DeliveryFees;
 };
 
 type PendingOrder = Pick<Order, "customer" | "address">;
@@ -33,7 +34,7 @@ const required = <span className="text-[#a24456]">*</span>;
 // Захиалгын урсгал: сагснаас сонгох → 1. Мэдээлэл → 2. Дансаар шилжүүлэх → "Төлбөр шилжүүлсэн" →
 // админ баталгаажуулмагц захиалга төлөгдөж, сургалт нээгдэнэ (types/payments.ts).
 // Зөвхөн сонгосон мөрүүд худалдан авагдана; бусад нь сагсандаа үлдэнэ.
-export function CheckoutForm({ defaults }: Props) {
+export function CheckoutForm({ defaults, deliveryFees }: Props) {
   const router = useRouter();
   const { items, selectedItems, ready, removeSelected } = useCart();
   const [step, setStep] = useState<"info" | "payment">("info");
@@ -49,8 +50,8 @@ export function CheckoutForm({ defaults }: Props) {
   const productLines = selectedItems.filter((item) => item.kind !== "course");
   const courseIds = selectedItems.filter((item) => item.kind === "course").map((item) => item.slug.replace(/^course:/, ""));
   const needsDelivery = productLines.length > 0;
-  // Орон нутаг болон Налайх, Багануур, Багахангайд хүргэлт түр хаалттай (сервер ч хорино).
-  const deliveryClosed = needsDelivery && (address.region === "countryside" || (!!address.district && deliveryFeeFor(address.district) === null));
+  // Орон нутаг болон админ хаасан дүүрэгт хүргэлт хаалттай (сервер ч хорино).
+  const deliveryClosed = needsDelivery && (address.region === "countryside" || (!!address.district && deliveryFeeFor(deliveryFees, address.district) === null));
   const district = address.region === "ub" ? address.district : "";
   const cart = productLines.map((item) => ({ id: item.productId ?? item.slug, ...(item.variantId ? { variantId: item.variantId } : {}), quantity: item.quantity }));
   const cartKey = JSON.stringify([cart, courseIds, district]);
@@ -106,7 +107,7 @@ export function CheckoutForm({ defaults }: Props) {
     setPaying(true);
     setPayError(undefined);
     // Сервер үнэ, үлдэгдлийг дахин тулгаж захиалга + хүлээгдэж буй төлбөр үүсгэнэ, админд мэдэгдэнэ.
-    const result = await placeOrder({ ...pending, note: "", code: invoice.code, cart, courses: courseIds }).catch(() => ({
+    const result = await placeOrder({ ...pending, code: invoice.code, cart, courses: courseIds }).catch(() => ({
       ok: false as const,
       error: "Илгээж чадсангүй. Дахин оролдоно уу.",
     }));
@@ -274,6 +275,7 @@ export function CheckoutForm({ defaults }: Props) {
                   <AddressFields
                     value={pending?.address.detail ? pending.address : defaults.address}
                     idPrefix="checkout"
+                    deliveryFees={deliveryFees}
                     errors={locationError ? { location: locationError } : {}}
                     onChange={(next) => {
                       setAddress(next);
