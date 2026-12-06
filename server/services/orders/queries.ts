@@ -31,7 +31,6 @@ async function toOrders(rows: orderRepo.OrderRow[]): Promise<Order[]> {
         detail: row.addressDetail,
         location: row.addressLat !== null && row.addressLng !== null ? { lat: row.addressLat, lng: row.addressLng } : null,
       },
-      note: row.note,
       deliveryFee: row.deliveryFee,
       items: items
         .filter((item) => item.orderId === row.id)

@@ -1,13 +1,14 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 
 import { CheckoutForm } from "@/features/checkout/components/checkout-form";
+import { getDeliveryFees } from "@/server/services/settings/queries";
 import { getMyProfile } from "@/server/services/users/queries";
 import { profileFullName } from "@/types/users";
 
 export default async function CheckoutPage() {
   const { userId } = await auth.protect();
   // Профайлд хадгалсан утга түрүүлнэ, хоосон бол Clerk-ийнх.
-  const [user, profile] = await Promise.all([currentUser(), getMyProfile(userId)]);
+  const [user, profile, deliveryFees] = await Promise.all([currentUser(), getMyProfile(userId), getDeliveryFees()]);
   const phone = profile.phone || (user?.primaryPhoneNumber?.phoneNumber.replace(/^\+976/, "") ?? "");
 
   return (
@@ -16,6 +17,7 @@ export default async function CheckoutPage() {
         <div className="mx-auto w-full max-w-[1200px] px-6 py-12 lg:px-10">
           <h1 className="font-serif text-[40px] text-[#2f2420] lg:text-[48px]">Захиалга</h1>
           <CheckoutForm
+            deliveryFees={deliveryFees}
             defaults={{
               name: profileFullName(profile) || (user?.fullName ?? ""),
               phone,

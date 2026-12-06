@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, integer, pgTable, text } from "drizzle-orm/pg-core";
+import { boolean, check, integer, pgTable, text } from "drizzle-orm/pg-core";
 
 import { timestamps } from "../columns";
 
@@ -15,4 +15,17 @@ export const mdSiteSetting = pgTable(
     ...timestamps,
   },
   (t) => [check("md_site_setting_single_row", sql`${t.id} = 1`)],
+).enableRLS();
+
+// Хүргэлтийн төлбөр дүүргээр (админ → Тохиргоо → Хүргэлт). Дүүргийн жагсаалт кодонд (types/users districts);
+// is_active = false эсвэл мөр байхгүй бол тухайн дүүрэгт хүргэлт хаалттай.
+export const mdDeliveryFee = pgTable(
+  "md_delivery_fee",
+  {
+    district: text().primaryKey(),
+    fee: integer().notNull().default(0),
+    isActive: boolean().notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [check("md_delivery_fee_fee_check", sql`${t.fee} >= 0`)],
 ).enableRLS();

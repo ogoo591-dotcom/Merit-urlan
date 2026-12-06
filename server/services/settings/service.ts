@@ -2,9 +2,11 @@ import "server-only";
 
 import * as bankAccountRepo from "@/server/repository/finance/bank-account";
 import * as paymentRepo from "@/server/repository/finance/payment";
+import * as deliveryFeeRepo from "@/server/repository/setting/delivery-fee";
 import * as siteSettingRepo from "@/server/repository/setting/site-setting";
 import { transaction } from "@/server/repository/transaction";
-import { socialHandle, socialLinks } from "@/types/settings";
+import { socialHandle, socialLinks, type AdminDeliveryFee } from "@/types/settings";
+import { districts } from "@/types/users";
 
 type BankAccountInput = { id?: string; bankName: string; accountNumber: string; iban: string; holderName: string };
 
@@ -59,5 +61,16 @@ export async function saveSiteSettings(input: { phone: string; address: string; 
     address: input.address.trim(),
     facebookUrl: facebook ? socialLinks.facebook.url(facebook) : "",
     instagramUrl: instagram ? socialLinks.instagram.url(instagram) : "",
+  });
+}
+
+// Бүх дүүргийг нэг transaction-д. Идэвхтэй дүүрэгт төлбөр заавал (0 = үнэгүй хүргэлт).
+export async function saveDeliveryFees(input: AdminDeliveryFee[]) {
+  for (const item of input) {
+    if (!districts.includes(item.district)) throw new Error("Дүүрэг буруу байна.");
+    if (!Number.isInteger(item.fee) || item.fee < 0 || item.fee > 1_000_000) throw new Error(`${item.district}: төлбөр 0–1,000,000₮ бүхэл тоо байна.`);
+  }
+  await transaction(async (tx) => {
+    for (const item of input) await deliveryFeeRepo.saveDeliveryFee(item, tx);
   });
 }

@@ -196,4 +196,8 @@ Drawer-ийн карт: гарчиг дээр дарахад тухайн анг
    • Төлбөртэй схем (/patterns?access=paid) — зурагтай grid; дарахад дэлгэрэнгүй → mock QPay → төлсний дараа /patterns/[id]/view автоматаар нээгдэнэ,
      мөн "PDF татах" + "Онлайнаар нээж харах" товч. Файлыг /api/patterns/[id]/download сервер талаас олгоно (төлбөртэйг зөвхөн худалдаж авсан хэрэглэгчид).
 
-Холбоо барих: Messenger линк зөвхөн lib/site-config.ts → MESSENGER_URL (одоогоор "https://m.me/XXXX" — жинхэнэ линкээр солих).
+Холбоо барих: md_site_setting (ганц мөр: утас, хаяг, facebook_url, instagram_url) — админ /admin/settings «Холбоо барих». Server getSiteSettings(),
+client useSiteSettings(); хоосон талбарын товч гарахгүй. Messenger талбаргүй: chatUrl/messengerUrl (types/settings.ts) = m.me/<Facebook хуудасны нэр>.
+Хүргэлт: зөвхөн УБ (орон нутаг түр хаалттай), цэг (lat/lng) заавал. Төлбөр дүүргээр md_delivery_fee (админ /admin/settings?tab=delivery;
+дүүргийн жагсаалт types/users districts, идэвхгүй = хаалттай). Client-д getDeliveryFees() (cache, tag delivery-fees) → deliveryFeeFor(fees, district);
+createOrder transaction дотор DB-ээс дахин уншина → md_order.delivery_fee, total = бараа + хүргэлт.

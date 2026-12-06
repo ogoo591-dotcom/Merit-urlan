@@ -4,8 +4,11 @@ import { unstable_cache } from "next/cache";
 
 import * as bankAccountRepo from "@/server/repository/finance/bank-account";
 import * as paymentRepo from "@/server/repository/finance/payment";
+import * as deliveryFeeRepo from "@/server/repository/setting/delivery-fee";
 import * as siteSettingRepo from "@/server/repository/setting/site-setting";
-import { emptySiteSettings, type AdminBankAccount, type BankAccount, type SiteSettings } from "@/types/settings";
+import type { DeliveryFees } from "@/types/orders";
+import { emptySiteSettings, type AdminBankAccount, type AdminDeliveryFee, type BankAccount, type SiteSettings } from "@/types/settings";
+import { districts } from "@/types/users";
 
 // Сайтын хуудас бүр (root layout) уншдаг тул cache-тэй; админ хадгалахад bankAccountTag-аар шинэчилнэ.
 export const bankAccountTag = "bank-account";
@@ -48,3 +51,25 @@ export const getSiteSettings = unstable_cache(
   [siteSettingsTag],
   { tags: [siteSettingsTag] },
 );
+
+// Хүргэлтийн төлбөр (checkout, профайл, захиалгын урьдчилсан шалгалт) — админ хадгалахад deliveryFeesTag-аар шинэчилнэ.
+// Захиалга үүсгэхэд (createOrder) cache биш, transaction дотор DB-ээс дахин уншина.
+export const deliveryFeesTag = "delivery-fees";
+
+export const getDeliveryFees = unstable_cache(
+  async (): Promise<DeliveryFees> => {
+    const rows = await deliveryFeeRepo.listDeliveryFees();
+    return Object.fromEntries(rows.filter((row) => row.isActive).map((row) => [row.district, row.fee]));
+  },
+  [deliveryFeesTag],
+  { tags: [deliveryFeesTag] },
+);
+
+// Кодын дүүрэг бүрт нэг мөр (DB-д мөргүй бол хаалттай, 0₮).
+export async function getAdminDeliveryFees(): Promise<AdminDeliveryFee[]> {
+  const rows = await deliveryFeeRepo.listDeliveryFees();
+  return districts.map((district) => {
+    const row = rows.find((item) => item.district === district);
+    return { district, fee: row?.fee ?? 0, isActive: row?.isActive ?? false };
+  });
+}
