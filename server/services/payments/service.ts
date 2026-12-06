@@ -86,14 +86,13 @@ export async function submitCheckout(input: {
   userId: string;
   customer: Order["customer"];
   address: Order["address"];
-  note: string;
   cart: CartInput;
   courses: Array<Item & { title: string }>;
 }) {
   await ensureActiveUser(input.userId);
   const { order, payment } = await transaction(async (tx) => {
     const created = input.cart.length
-      ? await createOrder({ userId: input.userId, customer: input.customer, address: input.address, note: input.note, cart: input.cart }, tx)
+      ? await createOrder({ userId: input.userId, customer: input.customer, address: input.address, cart: input.cart }, tx)
       : undefined;
     const recorded = await recordPayment(
       {

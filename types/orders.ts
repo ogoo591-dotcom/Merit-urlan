@@ -43,7 +43,6 @@ export type Order = {
   userId: string;
   customer: { name: string; phone: string };
   address: DeliveryAddress;
-  note: string;
   items: OrderLine[];
   // total = барааны дүн + deliveryFee.
   deliveryFee: number;
@@ -61,16 +60,9 @@ export type CartInput = Array<{ id: string; variantId?: string; quantity: number
 // Сагсны мөрийн түлхүүр: нэг барааны өөр өнгө тусдаа мөр.
 export const cartLineKey = (id: string, variantId?: string) => (variantId ? `${id}:${variantId}` : id);
 
-// Улаанбаатарын хүргэлтийн төлбөр дүүргээр (₮). Жагсаалтад байхгүй дүүрэгт (Налайх, Багануур, Багахангай) хүргэлт түр хаалттай.
-const deliveryFees: Partial<Record<string, number>> = {
-  Сүхбаатар: 8000,
-  Чингэлтэй: 8000,
-  Баянгол: 8000,
-  Баянзүрх: 10000,
-  "Хан-Уул": 10000,
-  Сонгинохайрхан: 12000,
-};
-export const deliveryFeeFor = (district: string): number | null => deliveryFees[district] ?? null;
+// Идэвхтэй дүүрэг → хүргэлтийн төлбөр (₮), админ → Тохиргоо → Хүргэлт (md_delivery_fee). Байхгүй бол хүргэлт хаалттай.
+export type DeliveryFees = Partial<Record<string, number>>;
+export const deliveryFeeFor = (fees: DeliveryFees, district: string): number | null => fees[district] ?? null;
 
 export function formatOrderAddress(address: Order["address"]) {
   return [address.district, address.khoroo && `${address.khoroo}-р хороо`, address.detail].filter(Boolean).join(", ");

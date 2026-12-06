@@ -9,6 +9,7 @@ import { AddressFields } from "@/features/checkout/components/address-fields";
 import { useFormValidation } from "@/hooks/use-form-validation";
 import { updateProfile, type ProfileState } from "@/server/services/users/actions";
 import { formatOrderAddress } from "@/types/orders";
+import type { DeliveryFees } from "@/types/orders";
 import type { Profile } from "@/types/users";
 
 const inputClass =
@@ -23,10 +24,10 @@ const secondaryButton =
   "rounded-2xl border border-[#e3d6cb] bg-white px-6 py-3.5 text-[13px] font-semibold text-[#2f2420] transition hover:border-[#a24456] hover:text-[#a24456] disabled:opacity-60";
 
 // Бөглөсөн профайл эхлээд харах горимд («Засах»), хоосон бол шууд маягт. Хадгалмагц харах горим руу буцна.
-export function ProfileForm({ profile }: { profile: Profile }) {
+export function ProfileForm({ profile, deliveryFees }: { profile: Profile; deliveryFees: DeliveryFees }) {
   const [editing, setEditing] = useState(!profile.firstName);
   return editing ? (
-    <ProfileEditor profile={profile} onCancel={profile.firstName ? () => setEditing(false) : undefined} onSaved={() => setEditing(false)} />
+    <ProfileEditor profile={profile} deliveryFees={deliveryFees} onCancel={profile.firstName ? () => setEditing(false) : undefined} onSaved={() => setEditing(false)} />
   ) : (
     <ProfileView profile={profile} onEdit={() => setEditing(true)} />
   );
@@ -68,7 +69,17 @@ function ProfileView({ profile, onEdit }: { profile: Profile; onEdit: () => void
   );
 }
 
-function ProfileEditor({ profile, onCancel, onSaved }: { profile: Profile; onCancel?: () => void; onSaved: () => void }) {
+function ProfileEditor({
+  profile,
+  deliveryFees,
+  onCancel,
+  onSaved,
+}: {
+  profile: Profile;
+  deliveryFees: DeliveryFees;
+  onCancel?: () => void;
+  onSaved: () => void;
+}) {
   const [state, action, pending] = useActionState<ProfileState, FormData>(updateProfile, {});
   const { errors, formProps } = useFormValidation();
   useEffect(() => {
@@ -132,7 +143,7 @@ function ProfileEditor({ profile, onCancel, onSaved }: { profile: Profile; onCan
         <p className="flex items-center gap-2 text-[12px] font-semibold text-[#2f2420]">
           <Truck aria-hidden className="h-4 w-4 text-[#a24456]" /> Хүргэлтийн хаяг
         </p>
-        <AddressFields value={profile.address} idPrefix="profile" required={false} errors={errors} />
+        <AddressFields value={profile.address} idPrefix="profile" required={false} errors={errors} deliveryFees={deliveryFees} />
       </div>
 
       <div className="flex items-center justify-end gap-3">

@@ -9,11 +9,12 @@ import { publicImageUrl } from "@/server/storage/images";
 import * as orderRepo from "@/server/repository/order/order";
 import * as orderItemRepo from "@/server/repository/order/order-item";
 import * as statusHistoryRepo from "@/server/repository/order/order-status-history";
+import * as deliveryFeeRepo from "@/server/repository/setting/delivery-fee";
 import { transaction, type DbExecutor } from "@/server/repository/transaction";
 import { fromUbDate, toUbDate } from "@/server/shared/date";
 import { notifyCustomer } from "@/server/services/notifications/service";
 import { variantLabel } from "@/types/catalog";
-import { deliveryFeeFor, orderStatusLabel, type CartInput, type Order, type OrderLine, type OrderStatus } from "@/types/orders";
+import { orderStatusLabel, type CartInput, type Order, type OrderLine, type OrderStatus } from "@/types/orders";
 
 // Захиалга. Захиалга + төлбөрийг нэг transaction-д үүсгэх нь payments/service.ts → submitCheckout.
 
@@ -72,12 +73,12 @@ export async function validateCart(cart: CartInput, db?: DbExecutor) {
 
 // Үнэ, үлдэгдлийг дахин шалгаж захиалга үүсгээд үлдэгдэл хасна. Дуудагч transaction (tx) нээсэн байх ёстой.
 export async function createOrder(
-  input: { userId: string; customer: Order["customer"]; address: Order["address"]; note: string; cart: CartInput },
+  input: { userId: string; customer: Order["customer"]; address: Order["address"]; cart: CartInput },
   tx: DbExecutor,
 ): Promise<Order> {
   const { lines, total: itemsTotal, errors } = await validateCart(input.cart, tx);
   if (errors.length || !lines.length) throw new Error(errors[0] ?? "Сагс хоосон байна.");
-  const deliveryFee = deliveryFeeFor(input.address.district);
+  const deliveryFee = await deliveryFeeRepo.findActiveDeliveryFee(input.address.district, tx);
   if (deliveryFee === null) throw new Error("Энэ дүүрэгт хүргэлт одоогоор боломжгүй.");
   const total = itemsTotal + deliveryFee;
 
@@ -94,7 +95,6 @@ export async function createOrder(
       addressDetail: input.address.detail,
       addressLat: input.address.location?.lat ?? null,
       addressLng: input.address.location?.lng ?? null,
-      note: input.note,
       deliveryFee,
       total,
       status: "received",
@@ -134,7 +134,6 @@ export async function createOrder(
     userId: order.userId,
     customer: input.customer,
     address: input.address,
-    note: input.note,
     items: lines,
     deliveryFee,
     total,
