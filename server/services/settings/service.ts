@@ -6,7 +6,7 @@ import * as deliveryFeeRepo from "@/server/repository/setting/delivery-fee";
 import * as siteSettingRepo from "@/server/repository/setting/site-setting";
 import { transaction } from "@/server/repository/transaction";
 import { socialHandle, socialLinks, type AdminDeliveryFee } from "@/types/settings";
-import { districts } from "@/types/users";
+import { districts, isAimag } from "@/types/users";
 
 type BankAccountInput = { id?: string; bankName: string; accountNumber: string; iban: string; holderName: string };
 
@@ -64,13 +64,15 @@ export async function saveSiteSettings(input: { phone: string; address: string; 
   });
 }
 
-// Бүх дүүргийг нэг transaction-д. Идэвхтэй дүүрэгт төлбөр заавал (0 = үнэгүй хүргэлт).
+// Бүх бүсийг нэг transaction-д. Дүүрэгт хоосон = 0 (үнэгүй хүргэлт); аймагт хоосон эсвэл 0 = null (унаагаар).
 export async function saveDeliveryFees(input: AdminDeliveryFee[]) {
-  for (const item of input) {
-    if (!districts.includes(item.district)) throw new Error("Дүүрэг буруу байна.");
-    if (!Number.isInteger(item.fee) || item.fee < 0 || item.fee > 1_000_000) throw new Error(`${item.district}: төлбөр 0–1,000,000₮ бүхэл тоо байна.`);
-  }
+  const rows = input.map((item) => {
+    const aimag = isAimag(item.district);
+    if (!aimag && !districts.includes(item.district)) throw new Error("Дүүрэг, аймаг буруу байна.");
+    if (item.fee !== null && (!Number.isInteger(item.fee) || item.fee < 0 || item.fee > 1_000_000)) throw new Error(`${item.district}: төлбөр 0–1,000,000₮ бүхэл тоо байна.`);
+    return { ...item, fee: aimag ? item.fee || null : (item.fee ?? 0) };
+  });
   await transaction(async (tx) => {
-    for (const item of input) await deliveryFeeRepo.saveDeliveryFee(item, tx);
+    for (const item of rows) await deliveryFeeRepo.saveDeliveryFee(item, tx);
   });
 }

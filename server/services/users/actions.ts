@@ -4,21 +4,22 @@ import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 
 import { saveDeliveryDetails, saveProfile } from "@/server/services/users/service";
-import { cleanGeoPoint, districts, phonePattern, type DeliveryAddress } from "@/types/users";
+import { cleanGeoPoint, deliveryAreas, isAimag, phonePattern, type DeliveryAddress } from "@/types/users";
 
 export type ProfileState = { ok?: boolean; error?: string };
 
 function cleanAddress(raw: Partial<Record<keyof DeliveryAddress, unknown>> | undefined): DeliveryAddress {
   const value = (input: unknown, max: number) => String(input ?? "").trim().slice(0, max);
+  const district = value(raw?.district, 60);
   return {
-    district: value(raw?.district, 60),
-    khoroo: value(raw?.khoroo, 20),
+    district,
+    khoroo: value(raw?.khoroo, 40),
     detail: value(raw?.detail, 400),
-    location: cleanGeoPoint(raw?.location),
+    location: isAimag(district) ? null : cleanGeoPoint(raw?.location),
   };
 }
 
-const isCompleteAddress = (address: DeliveryAddress) => districts.includes(address.district) && Boolean(address.detail);
+const isCompleteAddress = (address: DeliveryAddress) => deliveryAreas.includes(address.district) && Boolean(address.detail);
 
 export async function updateProfile(_state: ProfileState, formData: FormData): Promise<ProfileState> {
   const { userId } = await auth();
@@ -37,7 +38,7 @@ export async function updateProfile(_state: ProfileState, formData: FormData): P
     location: { lat: formData.get("lat"), lng: formData.get("lng") },
   });
   const hasAddress = Boolean(address.district || address.khoroo || address.detail);
-  if (hasAddress && !isCompleteAddress(address)) return { error: "Хүргэлтийн хаягийн дүүрэг, дэлгэрэнгүйг бөглөнө үү." };
+  if (hasAddress && !isCompleteAddress(address)) return { error: "Хүргэлтийн хаягийн дүүрэг/аймаг, дэлгэрэнгүйг бөглөнө үү." };
 
   try {
     await saveProfile(userId, { ...input, address: hasAddress ? address : null });

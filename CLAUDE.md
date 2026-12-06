@@ -198,6 +198,8 @@ Drawer-ийн карт: гарчиг дээр дарахад тухайн анг
 
 Холбоо барих: md_site_setting (ганц мөр: утас, хаяг, facebook_url, instagram_url) — админ /admin/settings «Холбоо барих». Server getSiteSettings(),
 client useSiteSettings(); хоосон талбарын товч гарахгүй. Messenger талбаргүй: chatUrl/messengerUrl (types/settings.ts) = m.me/<Facebook хуудасны нэр>.
-Хүргэлт: зөвхөн УБ (орон нутаг түр хаалттай), цэг (lat/lng) заавал. Төлбөр дүүргээр md_delivery_fee (админ /admin/settings?tab=delivery;
-дүүргийн жагсаалт types/users districts, идэвхгүй = хаалттай). Client-д getDeliveryFees() (cache, tag delivery-fees) → deliveryFeeFor(fees, district);
-createOrder transaction дотор DB-ээс дахин уншина → md_order.delivery_fee, total = бараа + хүргэлт.
+Хүргэлт: УБ (дүүрэг, хороо, цэг lat/lng заавал) + орон нутаг (аймаг, сум/хот, хаяг; цэггүй). Төлбөр бүсээр md_delivery_fee (админ
+/admin/settings?tab=delivery; жагсаалт types/users deliveryAreas = districts + aimags, идэвхгүй = хаалттай). Аймгийг «<нэр> аймаг» гэж хадгална
+(Сүхбаатар дүүрэгтэй давхцахгүй), isAimag()-аар таньж khoroo = сум. Аймагт fee null (хоосон/0) = унаагаар: захиалгад 0₮, «унааны хөлсийг хүлээн
+авагч төлнө» (BUS_DELIVERY_NOTE; захиалгад isBusDelivery = аймаг + fee 0). Client-д getDeliveryFees() (cache, tag delivery-fees) →
+isDeliveryOpen / deliveryChargeFor; createOrder transaction дотор DB-ээс дахин уншина → md_order.delivery_fee, total = бараа + хүргэлт.

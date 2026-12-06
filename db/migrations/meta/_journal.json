@@ -148,6 +148,13 @@
       "when": 1796536543764,
       "tag": "0020_delivery_fee_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796559489798,
+      "tag": "0021_countryside_delivery",
+      "breakpoints": true
     }
   ]
 }

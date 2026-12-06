@@ -8,7 +8,7 @@ import * as deliveryFeeRepo from "@/server/repository/setting/delivery-fee";
 import * as siteSettingRepo from "@/server/repository/setting/site-setting";
 import type { DeliveryFees } from "@/types/orders";
 import { emptySiteSettings, type AdminBankAccount, type AdminDeliveryFee, type BankAccount, type SiteSettings } from "@/types/settings";
-import { districts } from "@/types/users";
+import { deliveryAreas, isAimag } from "@/types/users";
 
 // Сайтын хуудас бүр (root layout) уншдаг тул cache-тэй; админ хадгалахад bankAccountTag-аар шинэчилнэ.
 export const bankAccountTag = "bank-account";
@@ -68,8 +68,8 @@ export const getDeliveryFees = unstable_cache(
 // Кодын дүүрэг бүрт нэг мөр (DB-д мөргүй бол хаалттай, 0₮).
 export async function getAdminDeliveryFees(): Promise<AdminDeliveryFee[]> {
   const rows = await deliveryFeeRepo.listDeliveryFees();
-  return districts.map((district) => {
+  return deliveryAreas.map((district) => {
     const row = rows.find((item) => item.district === district);
-    return { district, fee: row?.fee ?? 0, isActive: row?.isActive ?? false };
+    return row ? { district, fee: row.fee, isActive: row.isActive } : { district, fee: isAimag(district) ? null : 0, isActive: false };
   });
 }
