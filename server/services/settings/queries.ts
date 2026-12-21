@@ -52,6 +52,11 @@ export const getSiteSettings = unstable_cache(
   { tags: [siteSettingsTag] },
 );
 
+// Cron (api/cron/db-keepalive): Supabase Free 7 хоног идэвхгүй бол pause хийдэг тул cache-гүй бодит хүснэгт уншина.
+export async function pingDatabase(): Promise<void> {
+  await siteSettingRepo.findSiteSetting();
+}
+
 // Хүргэлтийн төлбөр (checkout, профайл, захиалгын урьдчилсан шалгалт) — админ хадгалахад deliveryFeesTag-аар шинэчилнэ.
 // Захиалга үүсгэхэд (createOrder) cache биш, transaction дотор DB-ээс дахин уншина.
 export const deliveryFeesTag = "delivery-fees";
